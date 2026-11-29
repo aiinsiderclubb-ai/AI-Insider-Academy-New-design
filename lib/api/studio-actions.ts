@@ -177,6 +177,26 @@ export async function revokeOrder(locale: string, paymentId: string, reason?: st
   }
 }
 
+/** Asks Gumroad whether an unpaid order was paid and settles it if so. `message` says what came of it. */
+export async function recheckOrder(locale: string, paymentId: string): Promise<ActionResult> {
+  try {
+    const res = await api<{ found?: boolean; status: string; outcome?: string; reason?: string | null }>(
+      `/admin/orders/${encodeURIComponent(paymentId)}/recheck`,
+      { admin: true, method: "POST" },
+    );
+    refresh(locale);
+    const ru = locale !== "en";
+    if (res.status === "completed") return { ok: true, message: ru ? "Оплата найдена, доступ выдан" : "Payment found, access granted" };
+    if (res.found === false) return { ok: false, message: ru ? "Gumroad не видит оплаты по этому заказу" : "Gumroad has no payment for this order" };
+    const why: Record<string, string> = ru
+      ? { reversed: "оплата возвращена", unknown_sale: "продажа не найдена", no_account: "нет аккаунта с этим email", unknown_item: "товар не распознан", free: "бесплатный товар" }
+      : { reversed: "payment reversed", unknown_sale: "sale not found", no_account: "no account with this email", unknown_item: "item not recognised", free: "free item" };
+    return { ok: false, message: `${ru ? "Не проведено" : "Not settled"}: ${why[res.reason ?? ""] ?? res.reason ?? res.status}` };
+  } catch (error) {
+    return fail(error);
+  }
+}
+
 export async function replySupport(locale: string, id: string, reply: string): Promise<ActionResult> {
   try {
     await api(`/admin/support/${encodeURIComponent(id)}/reply`, { admin: true, method: "POST", body: { reply } });

@@ -1,14 +1,14 @@
 import Link from "next/link";
 import { StudioPage } from "@/components/studio/studio-shell";
 import { NoAccess } from "@/components/studio/no-access";
-import { RevokeOrderButton } from "@/components/studio/people-controls";
+import { RecheckOrderButton, RevokeOrderButton } from "@/components/studio/people-controls";
 import { Cell, DataTable, Panel, Row, StatTile } from "@/components/studio/tiles";
 import { Badge } from "@/components/primitives/badge";
 import { Button } from "@/components/primitives/button";
 import { Field, Input, Select } from "@/components/primitives/field";
 import { pick } from "@/content/locale";
 import { canOpen, getOrders, getStudioDashboard } from "@/lib/api/studio";
-import { revokeOrder } from "@/lib/api/studio-actions";
+import { recheckOrder, revokeOrder } from "@/lib/api/studio-actions";
 import { formatDate, formatNumber, formatPrice, getDictionary, path, type Locale } from "@/lib/i18n";
 
 const STATUS_TONE: Record<string, "success" | "warning" | "neutral" | "danger"> = {
@@ -47,6 +47,11 @@ export default async function StudioOrdersPage({
   async function handleRevoke(paymentId: string, reason: string) {
     "use server";
     return revokeOrder(locale, paymentId, reason);
+  }
+
+  async function handleRecheck(paymentId: string) {
+    "use server";
+    return recheckOrder(locale, paymentId);
   }
 
   return (
@@ -160,6 +165,8 @@ export default async function StudioOrdersPage({
                 <Cell align="right">
                   {order.status === "completed" ? (
                     <RevokeOrderButton locale={locale} d={d} paymentId={order.id} label={order.itemTitle} onRevoke={handleRevoke} />
+                  ) : order.provider === "gumroad" && (order.status === "pending" || order.status === "unclaimed") ? (
+                    <RecheckOrderButton locale={locale} d={d} paymentId={order.id} onRecheck={handleRecheck} />
                   ) : null}
                 </Cell>
               </Row>

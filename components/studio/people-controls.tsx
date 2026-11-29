@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Copy, Gift, KeyRound, Send, Trash2, Undo2 } from "lucide-react";
+import { Copy, Gift, KeyRound, RefreshCw, Send, Trash2, Undo2 } from "lucide-react";
 import { Button } from "@/components/primitives/button";
 import { Field, Input, Select, Textarea } from "@/components/primitives/field";
 import { useToast } from "@/components/primitives/toast";
@@ -59,6 +59,39 @@ export function RevokeOrderButton({
     <Button size="sm" variant="ghost" loading={busy} onClick={run}>
       <Undo2 className="h-3.5 w-3.5" aria-hidden />
       {pick(locale, "Забрать доступ", "Revoke")}
+    </Button>
+  );
+}
+
+/** For an unpaid Gumroad order: asks Gumroad whether it was paid after all, and settles it. */
+export function RecheckOrderButton({
+  locale,
+  d,
+  paymentId,
+  onRecheck,
+}: {
+  locale: Locale;
+  d: Dictionary;
+  paymentId: string;
+  onRecheck: (paymentId: string) => Promise<ActionResult>;
+}) {
+  const { push } = useToast();
+  const [busy, setBusy] = React.useState(false);
+
+  async function run() {
+    setBusy(true);
+    const result = await onRecheck(paymentId);
+    setBusy(false);
+    push({
+      tone: result.ok ? "success" : "warning",
+      title: result.message === "network" ? d.errors.network : (result.message ?? d.errors.generic),
+    });
+  }
+
+  return (
+    <Button size="sm" variant="ghost" loading={busy} onClick={run}>
+      <RefreshCw className="h-3.5 w-3.5" aria-hidden />
+      {pick(locale, "Проверить оплату", "Check payment")}
     </Button>
   );
 }

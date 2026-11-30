@@ -4,6 +4,8 @@
  *   ## Section / ### Subsection   headings (h2 / h3, with anchors)
  *   - item / 1. item               lists
  *   > text                         a pulled quote
+ *   ![alt](/blog/x.jpg "caption")  a 16:9 figure, full column width
+ *   [label](url) alone in a block  a call-to-action button
  *   **bold**, `code`, [text](url)  inline marks; "/store/x" links stay on the site
  *
  * Blocks are separated by a blank line. Anything else is a paragraph. This is
@@ -13,7 +15,9 @@
 export type Block =
   | { type: "h2" | "h3"; text: string; id: string }
   | { type: "p" | "quote"; text: string }
-  | { type: "ul" | "ol"; items: string[] };
+  | { type: "ul" | "ol"; items: string[] }
+  | { type: "img"; src: string; alt: string; caption: string | null }
+  | { type: "cta"; label: string; href: string };
 
 export function anchorId(text: string): string {
   return text
@@ -31,7 +35,13 @@ export function parseBody(body: string): Block[] {
     if (!chunk) continue;
     const lines = chunk.split("\n").map((line) => line.trim());
     const heading = /^(#{2,3})\s+(.+)$/.exec(chunk);
-    if (heading && lines.length === 1) {
+    const image = /^!\[([^\]]*)\]\((\S+?)(?:\s+"([^"]*)")?\)$/.exec(chunk);
+    const cta = /^\[([^\]]+)\]\((\S+)\)$/.exec(chunk);
+    if (image) {
+      blocks.push({ type: "img", alt: image[1], src: image[2], caption: image[3] ?? null });
+    } else if (cta) {
+      blocks.push({ type: "cta", label: cta[1], href: cta[2] });
+    } else if (heading && lines.length === 1) {
       const text = heading[2].trim();
       blocks.push({ type: heading[1].length === 2 ? "h2" : "h3", text, id: anchorId(text) });
     } else if (lines.every((line) => /^[-•]\s+/.test(line))) {
@@ -50,6 +60,7 @@ export function parseBody(body: string): Block[] {
 /** Plain text of a body, for word counts and descriptions. */
 export function plainText(body: string): string {
   return body
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
     .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
     .replace(/^#{2,3}\s+|^[-•>]\s+|^\d+[.)]\s+/gm, "")
     .replace(/[*`]/g, "");

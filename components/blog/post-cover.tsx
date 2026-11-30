@@ -53,7 +53,12 @@ export function PostCover({
   index,
   className,
   size = "md",
+  image,
+  alt = "",
 }: {
+  /** A real lead image, when the article has one; the drawing is the fallback. */
+  image?: string | null;
+  alt?: string;
   slug: string;
   category: string;
   /** Issue number shown in the corner, like a magazine. */
@@ -65,6 +70,21 @@ export function PostCover({
   const rand = rng(seed);
   const motif = motifFor(category, seed);
   const id = `c${seed.toString(36)}`;
+
+  if (image) {
+    return (
+      <div className={cn("relative isolate overflow-hidden bg-surface-inset", className)}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={image} alt={alt} width={1600} height={900} loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
+        <div className="absolute inset-0 bg-[linear-gradient(180deg,transparent_60%,color-mix(in_oklab,var(--surface-inset)_70%,transparent))]" />
+        {typeof index === "number" && (
+          <span className="absolute top-4 right-4 rounded-full bg-black/55 px-2 py-0.5 font-mono text-[10.5px] tracking-[0.18em] text-white/85 tabular-nums backdrop-blur">
+            №{String(index).padStart(3, "0")}
+          </span>
+        )}
+      </div>
+    );
+  }
   const gx = 20 + rand() * 60;
   const gy = 15 + rand() * 50;
 

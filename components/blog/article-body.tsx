@@ -45,24 +45,35 @@ function Inline({ text, locale }: { text: string; locale: Locale }) {
   return <>{out}</>;
 }
 
+/**
+ * Text runs at a comfortable reading measure (~80 characters); figures and
+ * calls to action take the column's full width so the page uses the screen.
+ */
+const measure = "max-w-[60rem]";
+
 export function ArticleBody({ blocks, locale }: { blocks: Block[]; locale: Locale }) {
+  let h2 = 0;
   return (
-    <div className="prose-body mt-8 flex flex-col gap-5 text-[16.5px]">
+    <div className="flex flex-col gap-6 text-[16.5px] leading-[1.75] text-ink-2 sm:text-[17.5px]">
       {blocks.map((block, index) => {
         switch (block.type) {
           case "h2":
+            h2 += 1;
             return (
               <h2
                 key={index}
                 id={block.id}
-                className="mt-6 scroll-mt-24 text-[clamp(1.4rem,2.6vw,1.75rem)] leading-tight tracking-[-0.02em] text-ink"
+                className={`${measure} mt-10 flex scroll-mt-28 items-baseline gap-4 text-[clamp(1.6rem,2.8vw,2.25rem)] leading-[1.1] tracking-[-0.03em] text-ink`}
               >
-                {block.text}
+                <span className="font-mono text-[0.5em] font-medium tracking-[0.1em] text-accent tabular-nums">
+                  {String(h2).padStart(2, "0")}
+                </span>
+                <span>{block.text}</span>
               </h2>
             );
           case "h3":
             return (
-              <h3 key={index} id={block.id} className="mt-2 scroll-mt-24 text-[19px] leading-snug text-ink">
+              <h3 key={index} id={block.id} className={`${measure} mt-4 scroll-mt-28 text-[22px] leading-snug tracking-[-0.015em] text-ink`}>
                 {block.text}
               </h3>
             );
@@ -72,10 +83,10 @@ export function ArticleBody({ blocks, locale }: { blocks: Block[]; locale: Local
             return (
               <List
                 key={index}
-                className={`flex flex-col gap-2.5 pl-5 marker:text-accent ${block.type === "ul" ? "list-disc" : "list-decimal"}`}
+                className={`${measure} flex flex-col gap-3 pl-6 marker:text-accent ${block.type === "ul" ? "list-disc" : "list-decimal"}`}
               >
                 {block.items.map((item, i) => (
-                  <li key={i} className="pl-1">
+                  <li key={i} className="pl-1.5">
                     <Inline text={item} locale={locale} />
                   </li>
                 ))}
@@ -84,13 +95,48 @@ export function ArticleBody({ blocks, locale }: { blocks: Block[]; locale: Local
           }
           case "quote":
             return (
-              <blockquote key={index} className="border-l-[3px] border-accent pl-5 text-[17px] text-ink">
+              <blockquote
+                key={index}
+                className={`${measure} rounded-r-lg border-l-[3px] border-accent bg-accent-soft/60 py-5 pr-6 pl-6 text-[17px] text-ink`}
+              >
                 <Inline text={block.text} locale={locale} />
               </blockquote>
             );
+          case "img":
+            return (
+              <figure key={index} className="my-4">
+                <div className="overflow-hidden rounded-xl border border-line bg-surface-inset shadow-md">
+                  {/* Plain img: the files are pre-cut to 1600×900, so the box is reserved up front. */}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={block.src} alt={block.alt} width={1600} height={900} loading="lazy" decoding="async" className="aspect-video w-full object-cover" />
+                </div>
+                {block.caption && <figcaption className="mt-3 text-[13px] leading-snug text-muted">{block.caption}</figcaption>}
+              </figure>
+            );
+          case "cta": {
+            const external = !block.href.startsWith("/");
+            const className =
+              "group inline-flex items-center gap-3 self-start rounded-full bg-accent px-6 py-3 text-[15px] font-semibold text-on-accent shadow-xs transition-[background-color,box-shadow,transform] duration-200 hover:-translate-y-px hover:bg-accent-strong hover:shadow-glow";
+            const arrow = (
+              <span aria-hidden className="transition-transform duration-200 group-hover:translate-x-0.5">
+                {external ? "↗" : "→"}
+              </span>
+            );
+            return external ? (
+              <a key={index} href={block.href} target="_blank" rel="noopener" className={className}>
+                {block.label}
+                {arrow}
+              </a>
+            ) : (
+              <Link key={index} href={path(block.href, locale)} className={className}>
+                {block.label}
+                {arrow}
+              </Link>
+            );
+          }
           default:
             return (
-              <p key={index}>
+              <p key={index} className={measure}>
                 <Inline text={block.text} locale={locale} />
               </p>
             );
@@ -100,16 +146,31 @@ export function ArticleBody({ blocks, locale }: { blocks: Block[]; locale: Local
   );
 }
 
-export function TableOfContents({ blocks, label }: { blocks: Block[]; label: string }) {
-  const headings = blocks.filter((block): block is Extract<Block, { id: string }> => block.type === "h2");
+type Heading = Extract<Block, { id: string }>;
+
+export function headingsOf(blocks: Block[]): Heading[] {
+  return blocks.filter((block): block is Heading => block.type === "h2");
+}
+
+/** Contents list: a sticky rail beside the text on wide screens, a box above it on phones. */
+export function TableOfContents({ blocks, label, variant }: { blocks: Block[]; label: string; variant: "rail" | "box" }) {
+  const headings = headingsOf(blocks);
   if (headings.length < 3) return null;
   return (
-    <nav aria-label={label} className="mt-8 rounded-lg border border-line bg-surface p-5">
+    <nav aria-label={label} className={variant === "box" ? "rounded-lg border border-line bg-surface p-5" : ""}>
       <p className="eyebrow">{label}</p>
-      <ol className="mt-3 flex list-decimal flex-col gap-1.5 pl-5 text-[14.5px] marker:text-muted">
-        {headings.map((heading) => (
+      <ol className={`mt-4 flex flex-col ${variant === "rail" ? "gap-0.5 border-l border-line" : "gap-2"}`}>
+        {headings.map((heading, i) => (
           <li key={heading.id}>
-            <a href={`#${heading.id}`} className="text-ink-2 hover:text-accent">
+            <a
+              href={`#${heading.id}`}
+              className={
+                variant === "rail"
+                  ? "-ml-px flex gap-3 border-l border-transparent py-1.5 pl-4 text-[13.5px] leading-snug text-ink-3 transition-colors hover:border-accent hover:text-ink"
+                  : "flex gap-3 text-[14.5px] text-ink-2 hover:text-accent"
+              }
+            >
+              <span className="font-mono text-[11px] leading-[1.9] text-muted tabular-nums">{String(i + 1).padStart(2, "0")}</span>
               {heading.text}
             </a>
           </li>

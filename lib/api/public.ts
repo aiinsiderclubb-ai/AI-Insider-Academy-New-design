@@ -116,6 +116,9 @@ export interface BlogPost {
   updated: string | null;
   /** Keywords the article is written around, for search engines. */
   tags: string[];
+  /** Lead image (16:9, under /public), shown above the text. */
+  cover: string | null;
+  coverAlt: string | null;
   /**
    * Locales with a full text. Only these are indexed: a page with just a lead
    * paragraph is thin content, and search engines judge the whole site by it.
@@ -137,7 +140,17 @@ function detectLang(text: string): "ru" | "ukr" {
   return /\bта\b|\bякі?\b|\bдля\b\s+\S*ння/.test(text) ? "ukr" : "ru";
 }
 
-type RawPost = ApiBlogPost & { lang?: string; content?: string; contentEn?: string; updated?: string; tags?: string[]; tagsEn?: string[] };
+type RawPost = ApiBlogPost & {
+  lang?: string;
+  content?: string;
+  contentEn?: string;
+  updated?: string;
+  tags?: string[];
+  tagsEn?: string[];
+  cover?: string;
+  coverAlt?: string;
+  coverAltEn?: string;
+};
 
 function toPost(raw: RawPost, locale: Locale): BlogPost {
   const declared = raw.lang === "ru" || raw.lang === "ukr" ? (raw.lang as "ru" | "ukr") : null;
@@ -158,6 +171,8 @@ function toPost(raw: RawPost, locale: Locale): BlogPost {
     body,
     updated: raw.updated ?? null,
     tags: (locale === "en" ? raw.tagsEn : raw.tags) ?? [],
+    cover: raw.cover ?? null,
+    coverAlt: (locale === "en" ? raw.coverAltEn : raw.coverAlt) ?? null,
     indexable,
   };
 }

@@ -142,6 +142,8 @@ export default async function BlogPage({
               <Reveal>
                 <article className="group relative grid overflow-hidden rounded-xl border border-line bg-surface shadow-sm transition-[border-color,box-shadow] duration-300 hover:border-line-3 hover:shadow-lg lg:grid-cols-[1.25fr_1fr]">
                   <PostCover
+                    image={lead.cover}
+                    alt={lead.coverAlt ?? ""}
                     slug={lead.slug}
                     category={lead.category}
                     index={issue(lead)}
@@ -270,6 +272,8 @@ function PostCard({
     <article className="group relative flex h-full flex-col overflow-hidden rounded-lg border border-line bg-surface shadow-xs transition-[transform,box-shadow,border-color] duration-300 hover:-translate-y-1 hover:border-line-3 hover:shadow-md">
       <div className="overflow-hidden">
         <PostCover
+          image={post.cover}
+          alt={post.coverAlt ?? ""}
           slug={post.slug}
           category={post.category}
           index={issue}

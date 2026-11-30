@@ -119,7 +119,7 @@ export function GiveawayPanel({
             ? pick(locale, "Подписка подтверждена", "Subscription confirmed")
             : action === "enter"
               ? pick(locale, "Вы участвуете в розыгрыше", "You are in the draw")
-              : d.common.saved,
+              : pick(locale, `+${chanceValues.share} шанса за то, что поделились`, `+${chanceValues.share} chances for sharing`),
       });
       router.refresh();
     } catch (error) {
@@ -161,11 +161,27 @@ export function GiveawayPanel({
     }
   }
 
+  /** The first share of any kind earns the share bonus; later ones only send the link. */
+  function markShared() {
+    if (state.entered && !state.shared && busy !== "share") void call("share", "share");
+  }
+
+  const inviteText = pick(
+    locale,
+    "Разыгрываем подписку Claude Pro — участие бесплатное. Заходи по моей ссылке:",
+    "There's a Claude Pro giveaway, free to enter. Join by my link:",
+  );
+  const shareTargets = [
+    { id: "telegram", label: "Telegram", href: `https://t.me/share/url?url=${encodeURIComponent(shareUrl)}&text=${encodeURIComponent(inviteText)}` },
+    { id: "whatsapp", label: "WhatsApp", href: `https://wa.me/?text=${encodeURIComponent(`${inviteText} ${shareUrl}`)}` },
+    { id: "x", label: "X", href: `https://x.com/intent/post?text=${encodeURIComponent(inviteText)}&url=${encodeURIComponent(shareUrl)}` },
+  ];
+
   /** The phone's share sheet where there is one, the clipboard elsewhere; either way the share counts. */
   async function sharePage() {
     if (typeof navigator.share === "function") {
       try {
-        await navigator.share({ url: shareUrl, title: pick(locale, "Розыгрыш Claude Pro", "Claude Pro giveaway") });
+        await navigator.share({ url: shareUrl, text: inviteText, title: pick(locale, "Розыгрыш Claude Pro", "Claude Pro giveaway") });
       } catch (error) {
         if ((error as Error).name === "AbortError") return;
         await copyLink();
@@ -173,7 +189,7 @@ export function GiveawayPanel({
     } else {
       await copyLink();
     }
-    if (!state.shared) await call("share", "share");
+    markShared();
   }
 
   const afterEntry = pick(locale, "Откроется после участия", "Opens once you have entered");
@@ -238,7 +254,13 @@ export function GiveawayPanel({
       locked: !state.entered,
       action:
         !closed && state.entered
-          ? { label: pick(locale, "Скопировать мою ссылку", "Copy my link"), run: copyLink }
+          ? {
+              label: pick(locale, "Скопировать мою ссылку", "Copy my link"),
+              run: async () => {
+                await copyLink();
+                markShared();
+              },
+            }
           : null,
     },
     {
@@ -397,34 +419,60 @@ export function GiveawayPanel({
           </div>
         ) : (
           <div className="mt-5">
-            <p className="flex items-center gap-1.5 text-[12px] text-muted">
-              <Link2 className="h-3.5 w-3.5" aria-hidden />
-              {pick(locale, "Ваша ссылка для друзей", "Your link for friends")}
-            </p>
-            <input
-              readOnly
-              value={shareUrl}
-              aria-label={pick(locale, "Ваша ссылка для друзей", "Your link for friends")}
-              onFocus={(event) => event.currentTarget.select()}
-              className="mt-1.5 w-full truncate rounded-md border border-line bg-surface-2 px-3 py-2.5 font-mono text-[12px] text-ink-2"
-            />
-            <div className="mt-2.5 grid grid-cols-2 gap-2">
-              <Button variant="secondary" size="lg" full onClick={() => void copyLink()}>
-                <Copy className="h-4 w-4" aria-hidden />
-                {pick(locale, "Копировать", "Copy")}
-              </Button>
-              <Button size="lg" full loading={busy === "share"} onClick={() => void sharePage()}>
-                <Share2 className="h-4 w-4" aria-hidden />
-                {d.common.share}
-              </Button>
-            </div>
-            <p className="mt-2 text-center text-[12px] leading-snug text-muted">
+            <p className="text-[13.5px] font-medium text-ink">{pick(locale, "Пригласите друзей", "Invite friends")}</p>
+            <p className="mt-0.5 text-[12.5px] leading-snug text-ink-3">
               {pick(
                 locale,
-                `+${chanceValues.referral} шанса за каждого друга, который примет участие по ней`,
-                `+${chanceValues.referral} chances for every friend who enters by it`,
+                `+${chanceValues.referral} шанса за каждого друга, который примет участие по вашей ссылке. Первая отправка — ещё +${chanceValues.share}.`,
+                `+${chanceValues.referral} chances for every friend who enters by your link. Your first share adds +${chanceValues.share}.`,
               )}
             </p>
+
+            <div className="mt-3 grid grid-cols-3 gap-2">
+              {shareTargets.map((target) => (
+                <a
+                  key={target.id}
+                  href={target.href}
+                  target="_blank"
+                  rel="noreferrer noopener"
+                  onClick={markShared}
+                  className="inline-flex h-10 items-center justify-center gap-1.5 rounded-md border border-line bg-surface-2 text-[13px] font-medium text-ink transition-colors hover:border-accent/50 hover:text-accent-ink"
+                >
+                  {target.id === "telegram" && <Send className="h-3.5 w-3.5" aria-hidden />}
+                  {target.label}
+                </a>
+              ))}
+            </div>
+
+            <p className="mt-4 flex items-center gap-1.5 text-[12px] text-muted">
+              <Link2 className="h-3.5 w-3.5" aria-hidden />
+              {pick(locale, "Ваша ссылка", "Your link")}
+            </p>
+            <div className="mt-1.5 flex gap-2">
+              <input
+                readOnly
+                value={shareUrl}
+                aria-label={pick(locale, "Ваша ссылка для друзей", "Your link for friends")}
+                onFocus={(event) => event.currentTarget.select()}
+                className="min-w-0 flex-1 truncate rounded-md border border-line bg-surface-2 px-3 py-2 font-mono text-[12px] text-ink-2"
+              />
+              <Button
+                variant="secondary"
+                size="sm"
+                aria-label={pick(locale, "Копировать ссылку", "Copy the link")}
+                onClick={() => {
+                  void copyLink();
+                  markShared();
+                }}
+              >
+                <Copy className="h-3.5 w-3.5" aria-hidden />
+                {pick(locale, "Копировать", "Copy")}
+              </Button>
+            </div>
+            <Button size="lg" className="mt-3" full loading={busy === "share"} onClick={() => void sharePage()}>
+              <Share2 className="h-4 w-4" aria-hidden />
+              {pick(locale, "Поделиться в другом приложении", "Share in another app")}
+            </Button>
           </div>
         )}
 

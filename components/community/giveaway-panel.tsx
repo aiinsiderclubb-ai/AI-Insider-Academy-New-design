@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Check, Clock, Copy, RefreshCw, Send, Ticket, Users } from "lucide-react";
+import { Check, Clock, Copy, Link2, RefreshCw, Send, Share2, Ticket, Users } from "lucide-react";
 import { Badge } from "@/components/primitives/badge";
 import { Button, ButtonLink } from "@/components/primitives/button";
 import { useToast } from "@/components/primitives/toast";
@@ -151,6 +151,32 @@ export function GiveawayPanel({
     }
   }
 
+  /** The entrant's own link: it carries their code, so friends who enter by it count for them. */
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      push({ tone: "success", title: d.common.copied });
+    } catch {
+      push({ tone: "warning", title: pick(locale, "Не удалось скопировать — выделите ссылку вручную", "Could not copy: select the link by hand") });
+    }
+  }
+
+  /** The phone's share sheet where there is one, the clipboard elsewhere; either way the share counts. */
+  async function sharePage() {
+    if (typeof navigator.share === "function") {
+      try {
+        await navigator.share({ url: shareUrl, title: pick(locale, "Розыгрыш Claude Pro", "Claude Pro giveaway") });
+      } catch (error) {
+        if ((error as Error).name === "AbortError") return;
+        await copyLink();
+      }
+    } else {
+      await copyLink();
+    }
+    if (!state.shared) await call("share", "share");
+  }
+
+  const afterEntry = pick(locale, "Откроется после участия", "Opens once you have entered");
   const readyToEnter = state.telegramConnected && state.channelSubscribed;
   const steps = [
     {
@@ -207,9 +233,13 @@ export function GiveawayPanel({
       note:
         state.referralCount > 0
           ? `${state.referralCount} × +${chanceValues.referral}`
-          : pick(locale, "За каждого друга по вашей ссылке", "For every friend who joins by your link"),
+          : pick(locale, "За каждого друга, который примет участие по вашей ссылке", "For every friend who enters by your link"),
       done: state.referralCount > 0,
-      action: null,
+      locked: !state.entered,
+      action:
+        !closed && state.entered
+          ? { label: pick(locale, "Скопировать мою ссылку", "Copy my link"), run: copyLink }
+          : null,
     },
     {
       id: "share",
@@ -217,16 +247,10 @@ export function GiveawayPanel({
       title: pick(locale, "Поделись страницей", "Share the page"),
       note: pick(locale, "Отправьте ссылку в соцсети или чат", "Post the link to a chat or feed"),
       done: state.shared,
+      locked: !state.entered,
       action:
         !closed && state.entered && !state.shared
-          ? {
-              label: d.common.share,
-              run: async () => {
-                await navigator.clipboard.writeText(shareUrl).catch(() => {});
-                push({ tone: "success", title: d.common.copied });
-                await call("share", "share");
-              },
-            }
+          ? { label: d.common.share, run: sharePage }
           : null,
     },
   ];
@@ -372,19 +396,36 @@ export function GiveawayPanel({
             )}
           </div>
         ) : (
-          <Button
-            variant="secondary"
-            size="lg"
-            className="mt-5"
-            full
-            onClick={() => {
-              void navigator.clipboard.writeText(shareUrl);
-              push({ tone: "success", title: d.common.copied });
-            }}
-          >
-            <Copy className="h-4 w-4" aria-hidden />
-            {d.common.share}
-          </Button>
+          <div className="mt-5">
+            <p className="flex items-center gap-1.5 text-[12px] text-muted">
+              <Link2 className="h-3.5 w-3.5" aria-hidden />
+              {pick(locale, "Ваша ссылка для друзей", "Your link for friends")}
+            </p>
+            <input
+              readOnly
+              value={shareUrl}
+              aria-label={pick(locale, "Ваша ссылка для друзей", "Your link for friends")}
+              onFocus={(event) => event.currentTarget.select()}
+              className="mt-1.5 w-full truncate rounded-md border border-line bg-surface-2 px-3 py-2.5 font-mono text-[12px] text-ink-2"
+            />
+            <div className="mt-2.5 grid grid-cols-2 gap-2">
+              <Button variant="secondary" size="lg" full onClick={() => void copyLink()}>
+                <Copy className="h-4 w-4" aria-hidden />
+                {pick(locale, "Копировать", "Copy")}
+              </Button>
+              <Button size="lg" full loading={busy === "share"} onClick={() => void sharePage()}>
+                <Share2 className="h-4 w-4" aria-hidden />
+                {d.common.share}
+              </Button>
+            </div>
+            <p className="mt-2 text-center text-[12px] leading-snug text-muted">
+              {pick(
+                locale,
+                `+${chanceValues.referral} шанса за каждого друга, который примет участие по ней`,
+                `+${chanceValues.referral} chances for every friend who enters by it`,
+              )}
+            </p>
+          </div>
         )}
 
         <p className="mt-3 flex items-center justify-center gap-1.5 text-[12px] text-muted">
@@ -418,6 +459,9 @@ export function GiveawayPanel({
               <span className="min-w-0 flex-1">
                 <span className="block text-[13.5px] font-medium text-ink">{bonus.title}</span>
                 <span className="mt-0.5 block text-[12.5px] leading-snug text-ink-3">{bonus.note}</span>
+                {"locked" in bonus && bonus.locked && !closed && (
+                  <span className="mt-1 block text-[12px] text-muted">{afterEntry}</span>
+                )}
                 {bonus.action && (
                   <Button
                     variant="link"

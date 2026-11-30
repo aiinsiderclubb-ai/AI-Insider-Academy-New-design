@@ -192,9 +192,10 @@ export default async function GiveawayPage({
 
             <RevealGroup step={80} className="giveaway-journey relative mt-10 grid gap-3">
               {journey.map(({ icon: Icon, title, text, chance }, index) => (
-                <div
+                <a
                   key={title}
-                  className="giveaway-step group relative flex items-center gap-5 rounded-2xl border border-line-2 bg-surface p-5 transition-[transform,border-color] duration-300 hover:-translate-y-0.5 hover:border-accent/45 sm:p-6"
+                  href="#enter"
+                  className="giveaway-step group relative flex items-center gap-5 rounded-2xl border border-line-2 bg-surface p-5 transition-[transform,border-color] duration-300 hover:-translate-y-0.5 hover:border-accent/45 focus-visible:outline-2 focus-visible:outline-accent sm:p-6"
                 >
                   <span className="relative z-10 grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-surface-3 text-accent transition-colors duration-300 group-hover:bg-accent group-hover:text-on-accent">
                     <Icon className="h-5 w-5" aria-hidden />
@@ -210,7 +211,7 @@ export default async function GiveawayPage({
                       {pick(locale, "шанс", "chance")}
                     </span>
                   </span>
-                </div>
+                </a>
               ))}
             </RevealGroup>
 

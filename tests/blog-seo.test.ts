@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import blog from "@/content/data/blog.json";
 import { anchorId, parseBody, plainText, readingMinutes } from "@/lib/blog/markdown";
@@ -7,7 +9,8 @@ import { anchorId, parseBody, plainText, readingMinutes } from "@/lib/blog/markd
  * keep every published article renderable and every link in it pointing
  * somewhere real.
  */
-type Post = (typeof blog.blogPosts)[number] & { content?: string; contentEn?: string; tags?: string[]; tagsEn?: string[] };
+type Post = (typeof blog.blogPosts)[number] & { content?: string; contentEn?: string; tags?: string[]; tagsEn?: string[]; cover?: string };
+const inPublic = (src: string) => existsSync(path.join(process.cwd(), "public", src));
 const posts = blog.blogPosts as Post[];
 const written = posts.filter((post) => post.content || post.contentEn);
 
@@ -32,6 +35,10 @@ describe("published articles", () => {
     expect(new Set(posts.map((post) => post.slug)).size).toBe(posts.length);
   });
 
+  it("covers point at files that ship", () => {
+    for (const post of written) if (post.cover) expect(inPublic(post.cover), post.cover).toBe(true);
+  });
+
   it.each(written.map((post) => [post.slug, post] as const))("%s is ready for search", (_, post) => {
     for (const [body, title, excerpt, tags] of [
       [post.content, post.title, post.excerpt, post.tags],
@@ -48,7 +55,12 @@ describe("published articles", () => {
       expect(plainText(body).split(/\s+/).length, "words").toBeGreaterThan(500);
       const ids = blocks.flatMap((block) => ("id" in block ? [block.id] : []));
       expect(new Set(ids).size, "unique anchors").toBe(ids.length);
-      for (const [, href] of body.matchAll(/\]\(([^)\s]+)\)/g)) {
+      for (const block of blocks) {
+        if (block.type !== "img") continue;
+        expect(inPublic(block.src), block.src).toBe(true);
+        expect(block.alt.length, "image alt").toBeGreaterThan(10);
+      }
+      for (const [, href] of body.replace(/!\[[^\]]*\]\([^)]*\)/g, "").matchAll(/\]\(([^)\s]+)\)/g)) {
         expect(href, "links are absolute https or site paths").toMatch(/^(https:\/\/|\/(store|learn|community|plans|mentors)\b)/);
       }
     }

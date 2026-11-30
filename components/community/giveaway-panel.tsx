@@ -154,7 +154,21 @@ export function GiveawayPanel({
   /** The entrant's own link: it carries their code, so friends who enter by it count for them. */
   async function copyLink() {
     try {
-      await navigator.clipboard.writeText(shareUrl);
+      try {
+        await navigator.clipboard.writeText(shareUrl);
+      } catch {
+        // Older browsers and in-app webviews (Telegram, Instagram) refuse the async clipboard.
+        const field = document.createElement("textarea");
+        field.value = shareUrl;
+        field.setAttribute("readonly", "");
+        field.style.position = "fixed";
+        field.style.opacity = "0";
+        document.body.appendChild(field);
+        field.select();
+        const ok = document.execCommand("copy");
+        field.remove();
+        if (!ok) throw new Error("copy refused");
+      }
       push({ tone: "success", title: d.common.copied });
     } catch {
       push({ tone: "warning", title: pick(locale, "Не удалось скопировать — выделите ссылку вручную", "Could not copy: select the link by hand") });
@@ -294,7 +308,10 @@ export function GiveawayPanel({
         <div className="mt-4 grid grid-cols-4 gap-2">
           {units.map((unit) => (
             <div key={unit.label} className="rounded-md border border-line bg-surface-2 p-2.5 text-center">
-              <span className="block font-display text-[1.5rem] leading-none font-extrabold tabular-nums text-ink">
+              <span
+                suppressHydrationWarning
+                className="block font-display text-[1.5rem] leading-none font-extrabold tabular-nums text-ink"
+              >
                 {String(unit.value).padStart(2, "0")}
               </span>
               <span className="mt-1.5 block font-mono text-[10px] tracking-[0.1em] text-muted uppercase">{unit.label}</span>

@@ -181,13 +181,6 @@ export const getBlogPosts = cache(async (locale: Locale): Promise<BlogPost[]> =>
   return posts.filter((post) => post.lang === locale);
 });
 
-/** Articles that exist, but only in the other Slavic language. */
-export async function getOtherLanguagePosts(locale: Locale): Promise<BlogPost[]> {
-  if (locale === "en") return [];
-  const posts = await getAllBlogPosts(locale);
-  return posts.filter((post) => post.lang !== locale);
-}
-
 export async function getBlogPost(slug: string, locale: Locale) {
   const posts = await getAllBlogPosts(locale);
   const index = posts.findIndex((post) => post.slug === slug);

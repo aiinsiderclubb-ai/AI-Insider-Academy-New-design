@@ -9,13 +9,20 @@ import { EmptyState, Note } from "@/components/primitives/states";
 import { pick } from "@/content/locale";
 import { getBlogPosts, getOtherLanguagePosts } from "@/lib/api/public";
 import { formatDate, getDictionary, path, resultCount, type Locale } from "@/lib/i18n";
+import { blogIndexCopy, indexJsonLd, indexMetadata, jsonLdHtml } from "@/lib/blog/seo";
 
 export const revalidate = 600;
 
-export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
+export async function generateMetadata({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ locale: string }>;
+  searchParams: Promise<{ category?: string }>;
+}): Promise<Metadata> {
   const { locale } = await params;
-  const d = getDictionary(locale);
-  return { title: d.community.blogTitle, description: d.community.blogBody };
+  const { category } = await searchParams;
+  return indexMetadata(locale as Locale, Boolean(category));
 }
 
 export default async function BlogPage({
@@ -38,6 +45,7 @@ export default async function BlogPage({
 
   return (
     <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={jsonLdHtml(indexJsonLd(all, locale))} />
       <Container size="wide" className="pt-8">
         <Breadcrumbs
           label={d.common.breadcrumb}
@@ -50,7 +58,7 @@ export default async function BlogPage({
         <h1 className="mt-5 max-w-3xl text-[clamp(2.1rem,5vw,3.5rem)] leading-[0.99] tracking-[-0.04em]">
           {d.community.blogTitle}
         </h1>
-        <p className="mt-5 max-w-2xl text-[16px] leading-relaxed text-ink-2">{d.community.blogBody}</p>
+        <p className="mt-5 max-w-2xl text-[16px] leading-relaxed text-ink-2">{blogIndexCopy(locale).description}</p>
       </Container>
 
       {posts.length === 0 ? (
@@ -96,7 +104,7 @@ export default async function BlogPage({
                 </h2>
                 <p className="mt-4 max-w-2xl text-[15.5px] leading-relaxed text-ink-2">{lead.excerpt}</p>
                 <p className="mt-6 flex items-center gap-3 text-[12.5px] text-muted">
-                  <span>{formatDate(lead.date, locale)}</span>
+                  <time dateTime={lead.date}>{formatDate(lead.date, locale)}</time>
                   <span className="h-3 w-px bg-line-2" aria-hidden />
                   <span>
                     {lead.readMinutes} {d.common.minRead}
@@ -122,7 +130,7 @@ export default async function BlogPage({
                     </h3>
                     <p className="mt-2.5 line-clamp-3 text-[13.5px] leading-relaxed text-ink-3">{post.excerpt}</p>
                     <p className="mt-auto flex items-center justify-between gap-3 pt-5 text-[12.5px] text-muted">
-                      <span>{formatDate(post.date, locale, { day: "numeric", month: "short", year: "numeric" })}</span>
+                      <time dateTime={post.date}>{formatDate(post.date, locale, { day: "numeric", month: "short", year: "numeric" })}</time>
                       <ArrowUpRight
                         className="h-4 w-4 text-line-3 transition-[color,transform] duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-accent"
                         aria-hidden

@@ -4,6 +4,7 @@ import blogContent from "@/content/data/blog.json";
 import { field, pick } from "@/content/locale";
 import type { Locale } from "@/lib/i18n/config";
 import { tryApi } from "./http";
+import { readingMinutes } from "@/lib/blog/markdown";
 import type { OAuthConfig } from "@/lib/auth/oauth";
 import type {
   ApiBlogPost,
@@ -111,6 +112,15 @@ export interface BlogPost {
   /** Language the Russian-side fields are actually written in. */
   lang: "ru" | "ukr";
   body: string | null;
+  /** Last substantive edit, when it differs from the publication date. */
+  updated: string | null;
+  /** Keywords the article is written around, for search engines. */
+  tags: string[];
+  /**
+   * Locales with a full text. Only these are indexed: a page with just a lead
+   * paragraph is thin content, and search engines judge the whole site by it.
+   */
+  indexable: Locale[];
 }
 
 /**
@@ -127,8 +137,15 @@ function detectLang(text: string): "ru" | "ukr" {
   return /\bта\b|\bякі?\b|\bдля\b\s+\S*ння/.test(text) ? "ukr" : "ru";
 }
 
-function toPost(raw: ApiBlogPost & { lang?: string; content?: string; contentEn?: string }, locale: Locale): BlogPost {
+type RawPost = ApiBlogPost & { lang?: string; content?: string; contentEn?: string; updated?: string; tags?: string[]; tagsEn?: string[] };
+
+function toPost(raw: RawPost, locale: Locale): BlogPost {
   const declared = raw.lang === "ru" || raw.lang === "ukr" ? (raw.lang as "ru" | "ukr") : null;
+  const lang = declared ?? detectLang(`${raw.title} ${raw.excerpt}`);
+  const body = (locale === "en" ? raw.contentEn : raw.content) || null;
+  const indexable: Locale[] = [];
+  if (raw.content) indexable.push(lang);
+  if (raw.contentEn) indexable.push("en");
   return {
     id: raw.id,
     slug: raw.slug,
@@ -136,17 +153,20 @@ function toPost(raw: ApiBlogPost & { lang?: string; content?: string; contentEn?
     excerpt: field(raw as unknown as Record<string, string>, "excerpt", locale),
     category: field(raw as unknown as Record<string, string>, "category", locale),
     date: raw.date,
-    readMinutes: raw.readMinutes ?? 3,
-    lang: declared ?? detectLang(`${raw.title} ${raw.excerpt}`),
-    body: (locale === "en" ? raw.contentEn : raw.content) ?? null,
+    readMinutes: body ? readingMinutes(body) : (raw.readMinutes ?? 3),
+    lang,
+    body,
+    updated: raw.updated ?? null,
+    tags: (locale === "en" ? raw.tagsEn : raw.tags) ?? [],
+    indexable,
   };
 }
 
-const localPosts = blogContent.blogPosts as unknown as ApiBlogPost[];
+const localPosts = blogContent.blogPosts as unknown as RawPost[];
 
 export const getAllBlogPosts = cache(async (locale: Locale): Promise<BlogPost[]> => {
-  const remote = await tryApi<ApiBlogPost[]>("/blog", { revalidate: 600, tags: ["blog"] }, []);
-  const bySlug = new Map<string, ApiBlogPost>();
+  const remote = await tryApi<RawPost[]>("/blog", { revalidate: 600, tags: ["blog"] }, []);
+  const bySlug = new Map<string, RawPost>();
   for (const post of [...localPosts, ...remote]) bySlug.set(post.slug, { ...bySlug.get(post.slug), ...post });
   return [...bySlug.values()].map((post) => toPost(post, locale)).sort((a, b) => b.date.localeCompare(a.date));
 });

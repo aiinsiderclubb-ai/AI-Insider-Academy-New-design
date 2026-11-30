@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
-import { locales, defaultLocale, type Locale } from "@/lib/i18n/config";
+import { locales, defaultLocale, htmlLang, type Locale } from "@/lib/i18n/config";
+import { blogPath } from "@/lib/blog/seo";
 import { resolveSiteUrl } from "@/lib/api/origin";
 import { legalSlugs } from "@/content/legal";
 import { courseBundles } from "@/content/catalog";
@@ -42,14 +43,30 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...(open && packsPublic() ? courseBundles : []).map((bundle) => ({ path: `/learn/bundles/${bundle.id}`, priority: 0.7, changeFrequency: "monthly" as const })),
     ...catalog.products.map((product) => ({ path: `/store/${product.slug}`, priority: 0.75, changeFrequency: "weekly" as const })),
     ...giveawayList.map((giveaway) => ({ path: `/community/giveaways/${giveaway.slug}`, priority: 0.6, changeFrequency: "weekly" as const })),
-    ...posts.map((post) => ({ path: `/community/blog/${post.slug}`, priority: 0.65, changeFrequency: "monthly" as const, lastModified: post.date })),
     ...legalSlugs.map((slug) => ({ path: `/legal/${slug}`, priority: 0.3, changeFrequency: "yearly" as const })),
   ];
 
   const all: { path: string; priority: number; changeFrequency: "weekly" | "daily" | "monthly" | "yearly"; lastModified?: string }[] =
     [...staticPaths, ...dynamicPaths];
 
-  return all.flatMap((entry) =>
+  // Articles are listed only in the languages they are written in: a lead
+  // without a text is thin content, and a Russian article under /ukr is a
+  // duplicate of /ru. See lib/blog/seo.ts.
+  const articles = posts
+    .filter((post) => post.indexable.length > 0)
+    .flatMap((post) =>
+      post.indexable.map((locale) => ({
+        url: `${SITE}${blogPath(locale, post.slug)}`,
+        priority: 0.7,
+        changeFrequency: "monthly" as const,
+        lastModified: new Date(post.updated ?? post.date),
+        alternates: {
+          languages: Object.fromEntries(post.indexable.map((alt) => [htmlLang[alt], `${SITE}${blogPath(alt, post.slug)}`])),
+        },
+      })),
+    );
+
+  return [...articles, ...all.flatMap((entry) =>
     locales.map((locale: Locale) => ({
       url: `${SITE}/${locale}${entry.path}`,
       priority: entry.priority,
@@ -61,5 +78,5 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         ),
       },
     })),
-  );
+  )];
 }

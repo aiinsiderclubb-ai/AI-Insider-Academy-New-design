@@ -11,6 +11,9 @@ import { pick } from "@/content/locale";
 import { getBlogPost } from "@/lib/api/public";
 import { formatDate, getDictionary, path, type Locale } from "@/lib/i18n";
 import { coursesPublic } from "@/lib/visibility";
+import { ArticleBody, TableOfContents } from "@/components/blog/article-body";
+import { parseBody } from "@/lib/blog/markdown";
+import { jsonLdHtml, postJsonLd, postMetadata } from "@/lib/blog/seo";
 
 export const revalidate = 600;
 
@@ -22,11 +25,7 @@ export async function generateMetadata({
   const { locale, slug } = await params;
   const data = await getBlogPost(slug, locale as Locale);
   if (!data) return {};
-  return {
-    title: data.post.title,
-    description: data.post.excerpt,
-    openGraph: { title: data.post.title, description: data.post.excerpt, type: "article" },
-  };
+  return postMetadata(data.post, locale as Locale);
 }
 
 export default async function BlogPostPage({
@@ -43,10 +42,12 @@ export default async function BlogPostPage({
   const { post, prev, next, related } = data;
 
   const mismatched = locale !== "en" && post.lang !== locale;
-  const paragraphs = post.body ? post.body.split(/\n{2,}/).filter(Boolean) : [];
+  const blocks = post.body ? parseBody(post.body) : [];
+  const jsonLd = postJsonLd(post, locale, { blog: d.community.blogTitle, home: d.brand.name });
 
   return (
     <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={jsonLdHtml(jsonLd)} />
       <Container size="narrow" className="pt-8">
         <Breadcrumbs
           label={d.common.breadcrumb}
@@ -67,8 +68,13 @@ export default async function BlogPostPage({
           <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-[13px] text-muted">
             <span className="flex items-center gap-1.5">
               <CalendarDays className="h-3.5 w-3.5" aria-hidden />
-              {formatDate(post.date, locale)}
+              <time dateTime={post.date}>{formatDate(post.date, locale)}</time>
             </span>
+            {post.updated && post.updated !== post.date && (
+              <span>
+                {pick(locale, "Обновлено", "Updated")} <time dateTime={post.updated}>{formatDate(post.updated, locale)}</time>
+              </span>
+            )}
             <span className="flex items-center gap-1.5">
               <Clock3 className="h-3.5 w-3.5" aria-hidden />
               {post.readMinutes} {d.common.minRead}
@@ -78,22 +84,32 @@ export default async function BlogPostPage({
 
           {mismatched && (
             <Note tone="warning" className="mt-6">
-              {pick(
-                locale,
-                "Материал опубликован на украинском — перевод в работе.",
-                "This piece is published in Ukrainian; a translation is in progress.",
-              )}
+              {post.lang === "ukr"
+                ? pick(
+                    locale,
+                    "Материал опубликован на украинском — перевод в работе.",
+                    "This piece is published in Ukrainian; a translation is in progress.",
+                  )
+                : "Матеріал опубліковано російською — переклад у роботі."}
             </Note>
           )}
 
           <p className="mt-8 border-l-[3px] border-accent pl-5 text-[17px] leading-relaxed text-ink-2">{post.excerpt}</p>
 
-          {paragraphs.length > 0 ? (
-            <div className="prose-body mt-8 flex flex-col gap-5 text-[16px]">
-              {paragraphs.map((paragraph, index) => (
-                <p key={index}>{paragraph}</p>
-              ))}
-            </div>
+          {blocks.length > 0 ? (
+            <>
+              <TableOfContents blocks={blocks} label={pick(locale, "Содержание", "Contents")} />
+              <ArticleBody blocks={blocks} locale={locale} />
+              {post.tags.length > 0 && (
+                <ul className="mt-10 flex flex-wrap gap-2" aria-label={pick(locale, "Темы", "Topics")}>
+                  {post.tags.map((tag) => (
+                    <li key={tag}>
+                      <Badge tone="outline">{tag}</Badge>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
           ) : (
             <div className="mt-10 rounded-lg border border-dashed border-line-2 bg-surface-2 p-6">
               <p className="font-display text-[17px] font-extrabold tracking-tight text-ink">

@@ -81,6 +81,11 @@ const nextConfig: NextConfig = {
    */
   turbopack: { root: here },
   outputFileTracingRoot: here,
+  /** The journal's share cards read their fonts from disk at request time. */
+  outputFileTracingIncludes: {
+    "/[locale]/community/blog/og.png": ["./assets/og/*.ttf"],
+    "/[locale]/community/blog/[slug]/og.png": ["./assets/og/*.ttf"],
+  },
   images: {
     formats: ["image/avif", "image/webp"],
     remotePatterns: imagePatterns(),

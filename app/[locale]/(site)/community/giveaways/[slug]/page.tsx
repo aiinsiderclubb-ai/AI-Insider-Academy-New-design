@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Accordion, AccordionItem, Breadcrumbs } from "@/components/primitives/navigation";
 import type * as React from "react";
-import { ArrowDown, Send, Share2, UserPlus, Users } from "lucide-react";
+import { ArrowDown, AtSign, Send, Share2, UserPlus, Users } from "lucide-react";
 import { ButtonLink } from "@/components/primitives/button";
 import { Container } from "@/components/primitives/surface";
 import { Reveal, RevealGroup } from "@/components/motion/reveal";
@@ -85,6 +85,16 @@ export default async function GiveawayPage({
       title: pick(locale, "Поделиться", "Share"),
       text: pick(locale, "Отправьте страницу в соцсети или чат.", "Send the page to a social feed or a chat."),
       chance: chanceValues.share,
+    },
+    {
+      icon: AtSign,
+      title: pick(locale, "Соцсети", "Socials"),
+      text: pick(
+        locale,
+        "Подпишитесь на AI Insider в Instagram, Threads и YouTube — +1 за каждую.",
+        "Follow AI Insider on Instagram, Threads and YouTube — +1 for each.",
+      ),
+      chance: chanceValues.social,
     },
   ];
 
@@ -278,6 +288,8 @@ export default async function GiveawayPage({
                 endsAt,
                 status: open ? "active" : "finished",
                 telegramInviteUrl: giveaway.telegramInviteUrl || links.telegramCommunity,
+                socialTargets: live?.socialTargets ?? [],
+                socials: live?.socials ?? {},
               }}
             />
           </aside>

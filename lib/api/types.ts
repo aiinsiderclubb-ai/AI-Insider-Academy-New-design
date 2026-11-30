@@ -216,7 +216,18 @@ export interface ApiGiveaway {
   shareCode?: string | null;
   chances: number;
   telegramChannel: string;
+  /** Brand profiles worth a chance each to follow. */
+  socialTargets?: GiveawaySocialTarget[];
+  /** The handle this entrant named per network: { instagram: "name" }. */
+  socials?: Record<string, string>;
   result: { winnerName?: string; announcedAt?: string } | null;
+}
+
+export interface GiveawaySocialTarget {
+  network: string;
+  label: string;
+  url: string;
+  chances: number;
 }
 
 export interface ApiCalendarEvent {

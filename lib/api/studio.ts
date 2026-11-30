@@ -167,6 +167,27 @@ export const getPromoCodes = cache(async () =>
   tryApi<{ codes?: unknown[] } | unknown[]>("/admin/promo-codes", { admin: true, soft: true }, []),
 );
 
+export interface GiveawayDrawResult {
+  winnerEmail: string;
+  winnerTelegramUsername: string | null;
+  winnerChances: number | null;
+  totalChances: number | null;
+  participantCount: number;
+  drawnAt: string;
+  publishedAt: string | null;
+  status: "drawn" | "published";
+  /** Handles the winner named, with links to check each follow by hand. */
+  winnerSocials?: { network: string; label: string; handle: string; url: string | null }[];
+}
+
+export const getGiveawayResult = cache(async (slug: string) =>
+  tryApi<{ result: GiveawayDrawResult | null }>(
+    `/admin/giveaways/${encodeURIComponent(slug)}/result`,
+    { admin: true, soft: true },
+    { result: null },
+  ).then((payload) => payload.result),
+);
+
 export const getFeatureFlagsAdmin = cache(async () =>
   tryApi<Record<string, boolean>>("/admin/feature-flags", { admin: true, soft: true }, {}),
 );

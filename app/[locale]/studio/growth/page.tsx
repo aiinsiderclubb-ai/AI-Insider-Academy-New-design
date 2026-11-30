@@ -5,8 +5,8 @@ import { GiveawayControls, PromoManager, type PromoCode } from "@/components/stu
 import { giveawayList } from "@/content/community";
 import { pick } from "@/content/locale";
 import { getGiveaways } from "@/lib/api/public";
-import { canOpen, getPromoCodes, getReferralStats, getStudioDashboard, studioItemOptions, type CodeTally } from "@/lib/api/studio";
-import { createPromoCode, drawGiveaway, publishGiveaway, togglePromoCode, type PromoInput } from "@/lib/api/studio-actions";
+import { canOpen, getGiveawayResult, getPromoCodes, getReferralStats, getStudioDashboard, studioItemOptions, type CodeTally } from "@/lib/api/studio";
+import { createPromoCode, drawGiveaway, publishGiveaway, redrawGiveaway, togglePromoCode, type PromoInput } from "@/lib/api/studio-actions";
 import { formatNumber, getDictionary, type Locale } from "@/lib/i18n";
 
 const tallyRows = (label: string, tally: CodeTally | undefined) => ({ label, tally });
@@ -31,11 +31,13 @@ export default async function StudioGrowthPage({ params }: { params: Promise<{ l
   const campaigns = codes.filter((code) => (code.kind ?? "campaign") !== "reward");
 
   const liveBySlug = new Map(live.map((item) => [item.slug, item]));
-  const giveaways = giveawayList.map((giveaway) => ({
+  const results = await Promise.all(giveawayList.map((giveaway) => getGiveawayResult(giveaway.slug)));
+  const giveaways = giveawayList.map((giveaway, index) => ({
     slug: giveaway.slug,
     title: pick(locale, giveaway.prizeRu, giveaway.prizeEn),
     status: liveBySlug.get(giveaway.slug)?.status ?? giveaway.status,
     participants: liveBySlug.get(giveaway.slug)?.participantCount ?? 0,
+    result: results[index] ?? null,
   }));
 
   async function handleCreate(input: PromoInput) {
@@ -49,6 +51,10 @@ export default async function StudioGrowthPage({ params }: { params: Promise<{ l
   async function handleDraw(slug: string) {
     "use server";
     return drawGiveaway(locale, slug);
+  }
+  async function handleRedraw(slug: string) {
+    "use server";
+    return redrawGiveaway(locale, slug);
   }
   async function handlePublish(slug: string) {
     "use server";
@@ -90,7 +96,7 @@ export default async function StudioGrowthPage({ params }: { params: Promise<{ l
           </Panel>
 
           <Panel title={pick(locale, "Розыгрыши", "Giveaways")}>
-            <GiveawayControls locale={locale} d={d} giveaways={giveaways} onDraw={handleDraw} onPublish={handlePublish} />
+            <GiveawayControls locale={locale} d={d} giveaways={giveaways} onDraw={handleDraw} onRedraw={handleRedraw} onPublish={handlePublish} />
           </Panel>
         </div>
 

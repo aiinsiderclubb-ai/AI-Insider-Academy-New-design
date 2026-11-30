@@ -57,6 +57,7 @@ export const chanceValues = {
   telegram: chances.CHANCE_TELEGRAM as number,
   referral: chances.CHANCE_REFERRAL as number,
   share: chances.CHANCE_SHARE as number,
+  social: chances.CHANCE_SOCIAL as number,
 };
 
 export interface CommunityEvent {

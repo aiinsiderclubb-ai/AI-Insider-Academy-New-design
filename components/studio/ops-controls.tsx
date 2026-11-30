@@ -1,12 +1,13 @@
 "use client";
 
 import * as React from "react";
-import { Plus, Ticket, Trophy } from "lucide-react";
+import { ExternalLink, Plus, Ticket, Trophy } from "lucide-react";
 import { Badge } from "@/components/primitives/badge";
 import { Button } from "@/components/primitives/button";
 import { Checkbox, Field, Input, Segmented, Select, Switch, Textarea } from "@/components/primitives/field";
 import { useToast } from "@/components/primitives/toast";
 import type { ActionResult, PromoInput } from "@/lib/api/studio-actions";
+import type { GiveawayDrawResult } from "@/lib/api/studio";
 import { pick } from "@/content/locale";
 import type { Dictionary } from "@/lib/i18n";
 import type { Locale } from "@/lib/i18n/config";
@@ -378,24 +379,46 @@ export function GiveawayControls({
   d,
   giveaways,
   onDraw,
+  onRedraw,
   onPublish,
 }: {
   locale: Locale;
   d: Dictionary;
-  giveaways: { slug: string; title: string; status: string; participants: number }[];
+  giveaways: { slug: string; title: string; status: string; participants: number; result: GiveawayDrawResult | null }[];
   onDraw: (slug: string) => Promise<ActionResult>;
+  onRedraw: (slug: string) => Promise<ActionResult>;
   onPublish: (slug: string) => Promise<ActionResult>;
 }) {
   const { push } = useToast();
   const [busy, setBusy] = React.useState<string | null>(null);
 
-  async function run(slug: string, kind: "draw" | "publish") {
+  async function run(slug: string, kind: "draw" | "redraw" | "publish") {
+    if (
+      kind === "redraw" &&
+      !window.confirm(
+        pick(
+          locale,
+          "Снять этого победителя и выбрать другого? Он больше не сможет выиграть в этом розыгрыше.",
+          "Set this winner aside and draw another? They cannot win this giveaway again.",
+        ),
+      )
+    ) {
+      return;
+    }
     setBusy(`${slug}:${kind}`);
-    const result = kind === "draw" ? await onDraw(slug) : await onPublish(slug);
+    const result = kind === "draw" ? await onDraw(slug) : kind === "redraw" ? await onRedraw(slug) : await onPublish(slug);
     setBusy(null);
     push(
       result.ok
-        ? { tone: "success", title: kind === "draw" ? pick(locale, "Победитель выбран", "Winner drawn") : pick(locale, "Итоги опубликованы", "Results published") }
+        ? {
+            tone: "success",
+            title:
+              kind === "publish"
+                ? pick(locale, "Итоги опубликованы", "Results published")
+                : kind === "redraw"
+                  ? pick(locale, "Выбран новый победитель", "New winner drawn")
+                  : pick(locale, "Победитель выбран", "Winner drawn"),
+          }
         : { tone: "warning", title: result.message === "network" ? d.errors.network : (result.message ?? d.errors.generic) },
     );
   }
@@ -404,31 +427,91 @@ export function GiveawayControls({
 
   return (
     <ul className="flex flex-col gap-2">
-      {giveaways.map((giveaway) => (
-        <li
-          key={giveaway.slug}
-          className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-line bg-surface p-3.5"
-        >
-          <span className="flex min-w-0 items-center gap-3">
-            <Trophy className="h-4 w-4 shrink-0 text-accent" aria-hidden />
-            <span className="min-w-0">
-              <span className="block truncate text-[13.5px] font-medium text-ink">{giveaway.title}</span>
-              <span className="block font-mono text-[12px] text-muted">
-                {giveaway.slug} · {giveaway.participants} {pick(locale, "участников", "entrants")}
+      {giveaways.map((giveaway) => {
+        const result = giveaway.result;
+        const pending = result?.status === "drawn";
+        return (
+          <li key={giveaway.slug} className="rounded-md border border-line bg-surface p-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <span className="flex min-w-0 items-center gap-3">
+                <Trophy className="h-4 w-4 shrink-0 text-accent" aria-hidden />
+                <span className="min-w-0">
+                  <span className="block truncate text-[13.5px] font-medium text-ink">{giveaway.title}</span>
+                  <span className="block font-mono text-[12px] text-muted">
+                    {giveaway.slug} · {giveaway.participants} {pick(locale, "участников", "entrants")}
+                  </span>
+                </span>
               </span>
-            </span>
-          </span>
-          <span className="flex items-center gap-2">
-            <Badge tone={giveaway.status === "active" ? "accent" : "neutral"}>{giveaway.status}</Badge>
-            <Button size="sm" variant="secondary" loading={busy === `${giveaway.slug}:draw`} onClick={() => run(giveaway.slug, "draw")}>
-              {pick(locale, "Розыгрыш", "Draw")}
-            </Button>
-            <Button size="sm" variant="ghost" loading={busy === `${giveaway.slug}:publish`} onClick={() => run(giveaway.slug, "publish")}>
-              {pick(locale, "Опубликовать", "Publish")}
-            </Button>
-          </span>
-        </li>
-      ))}
+              <span className="flex items-center gap-2">
+                <Badge tone={giveaway.status === "active" ? "accent" : "neutral"}>{giveaway.status}</Badge>
+                {!result && (
+                  <Button size="sm" variant="secondary" loading={busy === `${giveaway.slug}:draw`} onClick={() => run(giveaway.slug, "draw")}>
+                    {pick(locale, "Розыгрыш", "Draw")}
+                  </Button>
+                )}
+                {pending && (
+                  <Button size="sm" variant="ghost" loading={busy === `${giveaway.slug}:redraw`} onClick={() => run(giveaway.slug, "redraw")}>
+                    {pick(locale, "Переиграть", "Redraw")}
+                  </Button>
+                )}
+                {pending && (
+                  <Button size="sm" variant="secondary" loading={busy === `${giveaway.slug}:publish`} onClick={() => run(giveaway.slug, "publish")}>
+                    {pick(locale, "Опубликовать", "Publish")}
+                  </Button>
+                )}
+              </span>
+            </div>
+
+            {result && (
+              <div className="mt-3 rounded-md border border-line bg-surface-2 p-3">
+                <p className="text-[13px] text-ink">
+                  <span className="font-medium">{pick(locale, "Победитель:", "Winner:")}</span>{" "}
+                  <span className="font-mono">{result.winnerEmail}</span>
+                  {result.winnerTelegramUsername && <span className="font-mono text-ink-3"> · @{result.winnerTelegramUsername.replace(/^@/, "")}</span>}
+                </p>
+                <p className="mt-1 font-mono text-[12px] text-muted">
+                  {pick(locale, "шансов", "chances")} {result.winnerChances ?? "—"} / {result.totalChances ?? "—"} ·{" "}
+                  {result.status === "published" ? pick(locale, "опубликовано", "published") : pick(locale, "не опубликовано", "not published")}
+                </p>
+                {pending && (
+                  <div className="mt-2.5">
+                    <p className="text-[12.5px] text-ink-3">
+                      {result.winnerSocials?.length
+                        ? pick(
+                            locale,
+                            "Перед публикацией откройте каждый профиль и проверьте, что он подписан на AI Insider. Если нет — «Переиграть».",
+                            "Before publishing, open each profile and check it follows AI Insider. If not, redraw.",
+                          )
+                        : pick(locale, "Победитель не указывал соцсети — проверять нечего.", "The winner named no socials, nothing to check.")}
+                    </p>
+                    {Boolean(result.winnerSocials?.length) && (
+                      <ul className="mt-2 flex flex-wrap gap-2">
+                        {result.winnerSocials!.map((social) => (
+                          <li key={social.network}>
+                            {social.url ? (
+                              <a
+                                href={social.url}
+                                target="_blank"
+                                rel="noreferrer noopener"
+                                className="inline-flex items-center gap-1 rounded-md border border-line bg-surface px-2.5 py-1 text-[12.5px] text-ink hover:border-accent"
+                              >
+                                {social.label}: @{social.handle}
+                                <ExternalLink className="h-3 w-3" aria-hidden />
+                              </a>
+                            ) : (
+                              <span className="text-[12.5px]">{social.label}: @{social.handle}</span>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+          </li>
+        );
+      })}
     </ul>
   );
 }

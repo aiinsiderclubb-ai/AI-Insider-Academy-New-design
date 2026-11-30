@@ -267,6 +267,21 @@ export async function drawGiveaway(locale: string, slug: string): Promise<Action
   }
 }
 
+/** The drawn winner does not qualify: set them aside and draw again. */
+export async function redrawGiveaway(locale: string, slug: string): Promise<ActionResult> {
+  try {
+    await api(`/admin/giveaways/${encodeURIComponent(slug)}/redraw`, {
+      admin: true,
+      method: "POST",
+      body: { reason: "winner does not follow the named socials" },
+    });
+    refresh(locale);
+    return { ok: true };
+  } catch (error) {
+    return fail(error);
+  }
+}
+
 export async function publishGiveaway(locale: string, slug: string): Promise<ActionResult> {
   try {
     await api(`/admin/giveaways/${encodeURIComponent(slug)}/publish`, { admin: true, method: "POST" });

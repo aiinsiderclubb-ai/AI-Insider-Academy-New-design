@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Check, Clock, Copy, Link2, RefreshCw, Send, Share2, Ticket, Users } from "lucide-react";
+import { Check, Clock, Copy, ExternalLink, Link2, RefreshCw, Send, Share2, Ticket, Users } from "lucide-react";
 import { Badge } from "@/components/primitives/badge";
 import { Button, ButtonLink } from "@/components/primitives/button";
 import { useToast } from "@/components/primitives/toast";
@@ -10,6 +10,7 @@ import { chanceValues, giveawayIsOpen } from "@/content/community";
 import { pick } from "@/content/locale";
 import type { Dictionary } from "@/lib/i18n";
 import { path, type Locale } from "@/lib/i18n/config";
+import type { GiveawaySocialTarget } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 
 export interface GiveawayState {
@@ -24,6 +25,8 @@ export interface GiveawayState {
   endsAt: string;
   status: "active" | "finished" | "draft";
   telegramInviteUrl: string;
+  socialTargets: GiveawaySocialTarget[];
+  socials: Record<string, string>;
 }
 
 /** Where a friend's code waits while the visitor signs up and comes back to enter. */
@@ -541,7 +544,29 @@ export function GiveawayPanel({
               </span>
             </li>
           ))}
+          {state.socialTargets.map((target) => (
+            <SocialBonus
+              key={target.network}
+              locale={locale}
+              d={d}
+              slug={state.slug}
+              target={target}
+              handle={state.socials[target.network] ?? null}
+              entered={state.entered}
+              closed={closed}
+              afterEntry={afterEntry}
+            />
+          ))}
         </ul>
+        {state.socialTargets.length > 0 && (
+          <p className="mt-3 text-[12px] leading-relaxed text-muted">
+            {pick(
+              locale,
+              "Подписки проверяем у победителя перед объявлением: если указанный аккаунт не подписан, разыгрываем приз заново.",
+              "We check the winner's follows before announcing; if a named account does not follow, the prize is drawn again.",
+            )}
+          </p>
+        )}
 
         {!signedIn && !closed && (
           <ButtonLink
@@ -559,5 +584,141 @@ export function GiveawayPanel({
         )}
       </div>
     </div>
+  );
+}
+
+/** "@ai_insiderrr" from a profile link. */
+function profileName(url: string) {
+  const last = url.replace(/\/+$/, "").split("/").pop() ?? "";
+  return last ? `@${last.replace(/^@/, "")}` : url;
+}
+
+/**
+ * Follow a brand profile for a chance: open it, then name your own handle.
+ * Nothing can confirm the follow, so the handle is what the team checks on the winner.
+ */
+function SocialBonus({
+  locale,
+  d,
+  slug,
+  target,
+  handle,
+  entered,
+  closed,
+  afterEntry,
+}: {
+  locale: Locale;
+  d: Dictionary;
+  slug: string;
+  target: GiveawaySocialTarget;
+  handle: string | null;
+  entered: boolean;
+  closed: boolean;
+  afterEntry: string;
+}) {
+  const router = useRouter();
+  const { push } = useToast();
+  const [opened, setOpened] = React.useState(false);
+  const [editing, setEditing] = React.useState(false);
+  const [value, setValue] = React.useState(handle ?? "");
+  const [saving, setSaving] = React.useState(false);
+  const done = Boolean(handle);
+  const inputId = `giveaway-social-${target.network}`;
+  const showForm = entered && !closed && (editing || (!done && opened));
+
+  async function save(event: React.FormEvent) {
+    event.preventDefault();
+    if (!value.trim()) return;
+    setSaving(true);
+    try {
+      const response = await fetch(`/api/giveaways/${encodeURIComponent(slug)}/social`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ network: target.network, handle: value }),
+      });
+      const payload = (await response.json().catch(() => ({}))) as { errorRu?: string; error?: string; alreadyRecorded?: boolean };
+      if (!response.ok) throw new Error(pick(locale, payload.errorRu ?? payload.error ?? "", payload.error ?? ""));
+      push({
+        tone: "success",
+        title: payload.alreadyRecorded
+          ? pick(locale, "Ник обновлён", "Handle updated")
+          : pick(locale, `+${target.chances} шанс за ${target.label}`, `+${target.chances} chance for ${target.label}`),
+      });
+      setEditing(false);
+      router.refresh();
+    } catch (error) {
+      push({ tone: "warning", title: (error as Error).message || d.errors.generic });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <li
+      className={cn(
+        "flex items-start gap-3 rounded-md border p-3.5",
+        done ? "border-success/35 bg-success-soft" : "border-line bg-surface-2",
+      )}
+    >
+      <span
+        className={cn(
+          "mt-0.5 flex h-6 shrink-0 items-center justify-center rounded-md px-1.5 font-mono text-[11px] tabular-nums",
+          done ? "bg-success text-white" : "bg-surface text-accent-ink",
+        )}
+      >
+        {done ? <Check className="h-3 w-3" aria-hidden /> : `+${target.chances}`}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[13.5px] font-medium text-ink">{target.label}</span>
+        <span className="mt-0.5 block text-[12.5px] leading-snug text-ink-3">
+          {done
+            ? pick(locale, `Ваш ник: @${handle}`, `Your handle: @${handle}`)
+            : pick(locale, `Подпишитесь на ${profileName(target.url)} и укажите свой ник`, `Follow ${profileName(target.url)} and name your handle`)}
+        </span>
+        {!entered && !closed && <span className="mt-1 block text-[12px] text-muted">{afterEntry}</span>}
+
+        {entered && !closed && !showForm && (
+          <span className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1">
+            {!done && (
+              <a
+                href={target.url}
+                target="_blank"
+                rel="noreferrer noopener"
+                onClick={() => setOpened(true)}
+                className="inline-flex items-center gap-1 text-[13px] font-medium text-accent-ink underline-offset-4 hover:underline"
+              >
+                {pick(locale, `Открыть ${target.label}`, `Open ${target.label}`)}
+                <ExternalLink className="h-3 w-3" aria-hidden />
+              </a>
+            )}
+            <Button variant="link" size="sm" onClick={() => (done ? setEditing(true) : setOpened(true))}>
+              {done ? pick(locale, "Изменить ник", "Change handle") : pick(locale, "Я подписался", "I follow")}
+            </Button>
+          </span>
+        )}
+
+        {showForm && (
+          <form onSubmit={save} className="mt-2 flex gap-2">
+            <label htmlFor={inputId} className="sr-only">
+              {pick(locale, `Ваш ник в ${target.label}`, `Your ${target.label} handle`)}
+            </label>
+            <input
+              id={inputId}
+              value={value}
+              onChange={(event) => setValue(event.target.value)}
+              placeholder={pick(locale, "@ваш_ник", "@your_handle")}
+              autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              maxLength={120}
+              className="h-9 min-w-0 flex-1 rounded-md border border-line bg-surface px-3 text-[13px] text-ink outline-none focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/30"
+            />
+            <Button type="submit" size="sm" loading={saving} disabled={!value.trim()}>
+              {pick(locale, "Готово", "Save")}
+            </Button>
+          </form>
+        )}
+      </span>
+    </li>
   );
 }

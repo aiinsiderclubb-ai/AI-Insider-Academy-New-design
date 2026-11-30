@@ -28,7 +28,7 @@
    "rulesRu": [
     {
      "title": "Бесплатное участие",
-     "text": "Участие бесплатное. Один подтверждённый аккаунт получает один шанс."
+     "text": "Участие бесплатное. Подтверждённое участие даёт 2 шанса; ещё шансы — за друзей по вашей ссылке, репост страницы и подписки на наши соцсети."
     },
     {
      "title": "Проверка участия",
@@ -36,7 +36,11 @@
     },
     {
      "title": "Как выбираем победителя",
-     "text": "Победитель выбирается сервером случайно среди уникальных подтверждённых участников."
+     "text": "Победителя выбирает сервер случайно: чем больше у участника шансов, тем выше вероятность выиграть."
+    },
+    {
+     "title": "Подписки в соцсетях",
+     "text": "За подписку на AI Insider в Instagram, Threads и YouTube — +1 шанс за каждую. Укажите свой ник: перед объявлением мы проверяем подписки победителя. Если указанный аккаунт не подписан, победитель выбывает и приз разыгрывается заново."
     },
     {
      "title": "Публикация итогов",
@@ -54,7 +58,7 @@
    "rulesEn": [
     {
      "title": "Free to enter",
-     "text": "Participation is free. One verified account receives one chance."
+     "text": "Participation is free. A verified entry gives 2 chances; more come from friends who enter by your link, sharing the page and following our socials."
     },
     {
      "title": "Entry verification",
@@ -62,7 +66,11 @@
     },
     {
      "title": "How we pick a winner",
-     "text": "The server randomly selects one unique verified participant."
+     "text": "The server picks the winner at random: the more chances an entrant has, the likelier they win."
+    },
+    {
+     "title": "Social follows",
+     "text": "Following AI Insider on Instagram, Threads and YouTube gives +1 chance each. Name your handle: we check the winner's follows before announcing. If a named account does not follow, the winner is out and the prize is drawn again."
     },
     {
      "title": "Results",
@@ -80,7 +88,7 @@
    "faqRu": [
     {
      "q": "Как выбирается победитель?",
-     "a": "Сервер выбирает одного победителя случайно среди уникальных подтверждённых участников. Итоги публикуем в Telegram и на странице розыгрыша."
+     "a": "Сервер выбирает победителя случайно с учётом шансов: у кого их больше, у того выше вероятность. Перед объявлением проверяем подписки победителя в соцсетях, которые он указал. Итоги публикуем в Telegram и на странице розыгрыша."
     },
     {
      "q": "Как я получу приз?",
@@ -98,7 +106,7 @@
    "faqEn": [
     {
      "q": "How is the winner chosen?",
-     "a": "The server randomly selects one winner among unique verified participants. Results go live on Telegram and this page."
+     "a": "The server picks the winner at random, weighted by chances: more chances, better odds. Before announcing we check the follows the winner named. Results go live on Telegram and this page."
     },
     {
      "q": "How do I receive the prize?",

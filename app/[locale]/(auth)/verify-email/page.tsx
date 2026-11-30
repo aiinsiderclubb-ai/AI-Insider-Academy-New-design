@@ -13,10 +13,10 @@ export default async function VerifyEmailPage({
   searchParams,
 }: {
   params: Promise<{ locale: string }>;
-  searchParams: Promise<{ email?: string }>;
+  searchParams: Promise<{ email?: string; next?: string }>;
 }) {
   const { locale: raw } = await params;
-  const { email } = await searchParams;
+  const { email, next } = await searchParams;
   const locale = raw as Locale;
   return (
     <VerifyForm
@@ -25,6 +25,7 @@ export default async function VerifyEmailPage({
       locale={locale}
       d={getDictionary(locale)}
       email={email ?? ""}
+      next={next}
     />
   );
 }

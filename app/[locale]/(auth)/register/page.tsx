@@ -10,8 +10,15 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   return { title: getDictionary(locale).auth.signUp, robots: { index: false } };
 }
 
-export default async function RegisterPage({ params }: { params: Promise<{ locale: string }> }) {
+export default async function RegisterPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ locale: string }>;
+  searchParams: Promise<{ next?: string }>;
+}) {
   const { locale: raw } = await params;
+  const { next } = await searchParams;
   const locale = raw as Locale;
   const config = await getOAuthConfig();
   return (
@@ -19,6 +26,7 @@ export default async function RegisterPage({ params }: { params: Promise<{ local
       action={signUp}
       locale={locale}
       d={getDictionary(locale)}
+      next={next}
       providers={OAUTH_PROVIDERS.filter((provider) => config[provider])}
     />
   );

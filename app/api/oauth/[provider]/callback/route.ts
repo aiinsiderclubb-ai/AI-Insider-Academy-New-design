@@ -12,7 +12,8 @@ import {
   type OAuthError,
 } from "@/lib/auth/oauth";
 import { attemptCookie, loginWithError } from "@/lib/auth/oauth-routes";
-import { defaultLocale } from "@/lib/i18n/config";
+import { afterSignUp } from "@/lib/auth/redirects";
+import { defaultLocale, isLocale } from "@/lib/i18n/config";
 import { SOURCE_COOKIE } from "@/lib/attribution";
 
 type Ctx = { params: Promise<{ provider: string }> };
@@ -79,7 +80,7 @@ async function finish(request: NextRequest, provider: string, field: (name: stri
     return fail("failed");
   }
 
-  const target = result.isNew ? `/${locale}/onboarding` : attempt.next;
+  const target = result.isNew ? afterSignUp(attempt.next, isLocale(locale) ? locale : defaultLocale) : attempt.next;
   const response = NextResponse.redirect(new URL(target, request.url), 303);
   response.cookies.set(SESSION_COOKIE, result.token, sessionCookieOptions);
   return done(response);

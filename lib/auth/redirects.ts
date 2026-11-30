@@ -33,3 +33,14 @@ export function safeNext(value: unknown, locale: Locale = defaultLocale): string
 
   return raw;
 }
+
+/**
+ * Where a brand-new account lands. Everyone starts with onboarding, except
+ * someone who signed up on the way into a giveaway: they go back to finish
+ * entering, or the sign-up they did it for is lost.
+ */
+export function afterSignUp(next: unknown, locale: Locale = defaultLocale): string {
+  const onboarding = `/${isLocale(locale) ? locale : defaultLocale}/onboarding`;
+  const target = safeNext(next, locale);
+  return /^\/[a-z]{2,3}\/community\/giveaways\/[\w-]+\/?$/.test(target) ? target : onboarding;
+}

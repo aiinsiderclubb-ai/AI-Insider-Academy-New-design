@@ -223,6 +223,15 @@ describe("POST /api/oauth/[provider]/callback", () => {
     expect(response.headers.get("location")).toBe("https://myinsideracademy.com/en/onboarding");
   });
 
+  it("sends a brand-new account back to the giveaway it signed up for", async () => {
+    apiMock.impl = async () => ({ token: "session-jwt", isNew: true });
+    const response = await answer(
+      { state: "state-123", id_token: jwt({ nonce: "nonce-456" }) },
+      { ...ATTEMPT, next: "/en/community/giveaways/claude-pro" },
+    );
+    expect(response.headers.get("location")).toBe("https://myinsideracademy.com/en/community/giveaways/claude-pro");
+  });
+
   it("refuses an answer to a sign-in this browser did not start", async () => {
     for (const response of [
       await answer({ state: "someone-elses-state", id_token: jwt({ nonce: "nonce-456" }) }),

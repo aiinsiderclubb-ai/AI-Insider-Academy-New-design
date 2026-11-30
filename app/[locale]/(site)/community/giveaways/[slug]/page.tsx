@@ -61,13 +61,17 @@ export default async function GiveawayPage({
     {
       icon: UserPlus,
       title: pick(locale, "Аккаунт в Академии", "An Academy account"),
-      text: pick(locale, "Бесплатная регистрация — и вы в розыгрыше.", "Sign up for free and you are in the draw."),
+      text: pick(locale, "Бесплатная регистрация на сайте — первый шаг.", "A free sign-up on the site is the first step."),
       chance: chanceValues.base,
     },
     {
       icon: Send,
       title: pick(locale, "Telegram-канал", "The Telegram channel"),
-      text: pick(locale, "Подключите Telegram и подпишитесь на канал AI Insider.", "Connect Telegram and join the AI Insider channel."),
+      text: pick(
+        locale,
+        "Подключите Telegram-бота и подпишитесь на канал AI Insider — без этого заявку не примем.",
+        "Connect the Telegram bot and join the AI Insider channel — entries need both.",
+      ),
       chance: chanceValues.telegram,
     },
     {

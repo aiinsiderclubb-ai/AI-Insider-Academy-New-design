@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Check, Clock, Copy, Send, Ticket, Users } from "lucide-react";
+import { Check, Clock, Copy, RefreshCw, Send, Ticket, Users } from "lucide-react";
 import { Badge } from "@/components/primitives/badge";
 import { Button, ButtonLink } from "@/components/primitives/button";
 import { useToast } from "@/components/primitives/toast";
@@ -79,8 +79,8 @@ export function GiveawayPanel({
     }
   }, [state.slug]);
 
-  async function call(action: "enter" | "share" | "verify-telegram") {
-    setBusy(action);
+  async function call(action: "enter" | "share" | "verify-telegram", key: string = action) {
+    setBusy(key);
     try {
       let referralCode: string | undefined;
       if (action === "enter") {
@@ -96,9 +96,31 @@ export function GiveawayPanel({
         headers: { "content-type": "application/json" },
         body: JSON.stringify(referralCode ? { referralCode } : {}),
       });
-      const payload = (await response.json().catch(() => ({}))) as { errorRu?: string; error?: string };
-      if (!response.ok) throw new Error(payload.errorRu ?? payload.error ?? "");
-      push({ tone: "success", title: d.common.saved });
+      const payload = (await response.json().catch(() => ({}))) as {
+        errorRu?: string;
+        error?: string;
+        subscribed?: boolean;
+      };
+      if (!response.ok) throw new Error(pick(locale, payload.errorRu ?? payload.error ?? "", payload.error ?? ""));
+      // The check answers 200 either way; "not subscribed" is a result to show, not a success.
+      if (action === "verify-telegram" && !payload.subscribed) {
+        throw new Error(
+          pick(
+            locale,
+            payload.errorRu || "Подписка на канал AI Insider не найдена. Подпишитесь и проверьте ещё раз.",
+            "No subscription to the AI Insider channel found. Join it and check again.",
+          ),
+        );
+      }
+      push({
+        tone: "success",
+        title:
+          action === "verify-telegram"
+            ? pick(locale, "Подписка подтверждена", "Subscription confirmed")
+            : action === "enter"
+              ? pick(locale, "Вы участвуете в розыгрыше", "You are in the draw")
+              : d.common.saved,
+      });
       router.refresh();
     } catch (error) {
       push({ tone: "warning", title: (error as Error).message || d.errors.generic });
@@ -106,6 +128,50 @@ export function GiveawayPanel({
       setBusy(null);
     }
   }
+
+  const [linkOpened, setLinkOpened] = React.useState(false);
+
+  /** One-time link to the bot: opening it connects this account to the person's Telegram. */
+  async function connectTelegram() {
+    setBusy("connect");
+    // Opened before the request, so the browser treats it as the click's own window and does not block it.
+    const tab = window.open("", "_blank");
+    try {
+      const response = await fetch("/api/telegram/link-token", { method: "POST" });
+      const payload = (await response.json().catch(() => ({}))) as { url?: string | null; errorRu?: string; error?: string };
+      if (!response.ok || !payload.url) throw new Error(payload.errorRu ?? payload.error ?? "");
+      if (tab) tab.location.href = payload.url;
+      else window.location.href = payload.url;
+      setLinkOpened(true);
+    } catch (error) {
+      tab?.close();
+      push({ tone: "warning", title: (error as Error).message || d.errors.generic });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const readyToEnter = state.telegramConnected && state.channelSubscribed;
+  const steps = [
+    {
+      id: "telegram",
+      done: state.telegramConnected,
+      title: pick(locale, "Подключите Telegram-бота", "Connect the Telegram bot"),
+      note: state.telegramConnected
+        ? pick(locale, "Бот подключён к вашему аккаунту", "The bot is linked to your account")
+        : linkOpened
+          ? pick(locale, "Нажмите «Start» в боте, затем вернитесь сюда", "Press Start in the bot, then come back here")
+          : pick(locale, "Через него проверяем подписку и сообщаем о победе", "We check the subscription and announce the win through it"),
+    },
+    {
+      id: "channel",
+      done: state.channelSubscribed,
+      title: pick(locale, "Подпишитесь на канал AI Insider", "Join the AI Insider channel"),
+      note: state.channelSubscribed
+        ? pick(locale, "Подписка подтверждена", "Subscription confirmed")
+        : pick(locale, "Откройте канал, подпишитесь и нажмите «Проверить»", "Open the channel, join, then press Check"),
+    },
+  ];
 
   const units = [
     { value: countdown.days, label: pick(locale, "дн", "d") },
@@ -121,7 +187,7 @@ export function GiveawayPanel({
       title: pick(locale, "Базовое участие", "Base entry"),
       note: pick(locale, "Один шанс за регистрацию в розыгрыше", "One chance for entering"),
       done: state.entered,
-      action: !closed && !state.entered && signedIn ? { label: d.community.enterGiveaway, run: () => call("enter") } : null,
+      action: null,
     },
     {
       id: "telegram",
@@ -129,9 +195,10 @@ export function GiveawayPanel({
       title: pick(locale, "Telegram-канал", "Telegram channel"),
       note: pick(locale, "Подписка на канал AI Insider", "Subscribe to the AI Insider channel"),
       done: state.channelSubscribed,
-      action: !closed && state.entered
-        ? { label: pick(locale, "Проверить подписку", "Check subscription"), run: () => call("verify-telegram") }
-        : null,
+      action:
+        !closed && state.entered && state.telegramConnected && !state.channelSubscribed
+          ? { label: pick(locale, "Проверить подписку", "Check subscription"), run: () => call("verify-telegram", "telegram") }
+          : null,
     },
     {
       id: "referral",
@@ -157,7 +224,7 @@ export function GiveawayPanel({
               run: async () => {
                 await navigator.clipboard.writeText(shareUrl).catch(() => {});
                 push({ tone: "success", title: d.common.copied });
-                await call("share");
+                await call("share", "share");
               },
             }
           : null,
@@ -215,13 +282,95 @@ export function GiveawayPanel({
             {pick(locale, "Розыгрыш завершён. Новые заявки не принимаем.", "This giveaway has ended. New entries are closed.")}
           </p>
         ) : !signedIn ? (
-          <ButtonLink href={path(`/register?next=/community/giveaways/${state.slug}`, locale)} size="lg" className="mt-5" full>
+          <ButtonLink
+            href={path(`/register?next=${encodeURIComponent(path(`/community/giveaways/${state.slug}`, locale))}`, locale)}
+            size="lg"
+            className="mt-5"
+            full
+          >
             {d.community.enterGiveaway}
           </ButtonLink>
         ) : !state.entered ? (
-          <Button size="lg" className="mt-5" full loading={busy === "enter"} onClick={() => call("enter")}>
-            {d.community.enterGiveaway}
-          </Button>
+          <div className="mt-5">
+            <ol className="flex flex-col gap-2.5">
+              {steps.map((step, index) => (
+                <li
+                  key={step.id}
+                  className={cn(
+                    "rounded-md border p-3.5",
+                    step.done ? "border-success/35 bg-success-soft" : "border-line bg-surface-2",
+                  )}
+                >
+                  <div className="flex items-start gap-3">
+                    <span
+                      className={cn(
+                        "mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md font-mono text-[11px]",
+                        step.done ? "bg-success text-white" : "bg-surface text-accent-ink",
+                      )}
+                    >
+                      {step.done ? <Check className="h-3 w-3" aria-hidden /> : index + 1}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[13.5px] font-medium text-ink">{step.title}</span>
+                      <span className="mt-0.5 block text-[12.5px] leading-snug text-ink-3">{step.note}</span>
+                    </span>
+                  </div>
+
+                  {step.id === "telegram" && !step.done && (
+                    <div className="mt-3 flex flex-wrap gap-2 pl-9">
+                      <Button size="sm" loading={busy === "connect"} onClick={() => void connectTelegram()}>
+                        <Send className="h-3.5 w-3.5" aria-hidden />
+                        {pick(locale, "Подключить Telegram", "Connect Telegram")}
+                      </Button>
+                      {linkOpened && (
+                        <Button variant="secondary" size="sm" onClick={() => router.refresh()}>
+                          <RefreshCw className="h-3.5 w-3.5" aria-hidden />
+                          {pick(locale, "Я подключил", "Done, check")}
+                        </Button>
+                      )}
+                    </div>
+                  )}
+
+                  {step.id === "channel" && !step.done && (
+                    <div className="mt-3 flex flex-wrap gap-2 pl-9">
+                      <ButtonLink
+                        href={state.telegramInviteUrl}
+                        target="_blank"
+                        rel="noreferrer noopener"
+                        variant="secondary"
+                        size="sm"
+                      >
+                        {pick(locale, "Открыть канал", "Open the channel")}
+                      </ButtonLink>
+                      <Button
+                        size="sm"
+                        disabled={!state.telegramConnected}
+                        loading={busy === "verify"}
+                        onClick={() => void call("verify-telegram", "verify")}
+                      >
+                        {pick(locale, "Проверить", "Check")}
+                      </Button>
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ol>
+            <Button
+              size="lg"
+              className="mt-4"
+              full
+              disabled={!readyToEnter}
+              loading={busy === "enter"}
+              onClick={() => void call("enter")}
+            >
+              {d.community.enterGiveaway}
+            </Button>
+            {!readyToEnter && (
+              <p className="mt-2 text-center text-[12px] text-muted">
+                {pick(locale, "Кнопка включится после шагов 1 и 2", "The button turns on after steps 1 and 2")}
+              </p>
+            )}
+          </div>
         ) : (
           <Button
             variant="secondary"
@@ -285,7 +434,7 @@ export function GiveawayPanel({
           ))}
         </ul>
 
-        {!state.telegramConnected && !closed && (
+        {!signedIn && !closed && (
           <ButtonLink
             href={state.telegramInviteUrl}
             target="_blank"

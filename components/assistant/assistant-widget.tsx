@@ -47,7 +47,10 @@ export function AssistantWidget({
   const titleId = React.useId();
 
   // A one-time hello, for visitors who have not found the launcher by then.
+  // Not on a giveaway page: "pick a course" is off-topic there and covers the entry panel.
+  const quietPage = /\/community\/giveaways\//.test(pathname ?? "");
   React.useEffect(() => {
+    if (quietPage) return;
     let seen = true;
     try {
       seen = window.localStorage.getItem(TEASED_KEY) === "1";
@@ -55,7 +58,7 @@ export function AssistantWidget({
     if (seen) return;
     const timer = window.setTimeout(() => setTeaser(true), TEASER_DELAY_MS);
     return () => window.clearTimeout(timer);
-  }, []);
+  }, [quietPage]);
 
   const dismissTeaser = React.useCallback(() => {
     setTeaser(false);
@@ -112,7 +115,7 @@ export function AssistantWidget({
           lift,
         )}
       >
-        {teaser && !open && (
+        {teaser && !open && !quietPage && (
           <div className="relative w-[min(17rem,calc(100vw-2rem))] animate-[assistant-teaser_0.45s_var(--ease-spring)_both] rounded-2xl rounded-br-md border border-line-2 bg-surface p-3.5 pr-9 shadow-pop">
             <button
               type="button"

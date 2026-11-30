@@ -9,6 +9,11 @@ import { useToast } from "@/components/primitives/toast";
 import type { AuthResult } from "@/lib/auth/actions";
 import type { OAuthError, OAuthProvider } from "@/lib/auth/oauth";
 import { SocialSignIn } from "./social-sign-in";
+
+/** Carries the page someone set out for across sign-in, sign-up and verification. */
+function withNext(href: string, next?: string) {
+  return next ? `${href}${href.includes("?") ? "&" : "?"}next=${encodeURIComponent(next)}` : href;
+}
 import type { Dictionary } from "@/lib/i18n";
 import { path, type Locale } from "@/lib/i18n/config";
 
@@ -164,7 +169,7 @@ export function SignInForm({
               <>
                 {" "}
                 <Link
-                  href={path(`/verify-email?email=${encodeURIComponent(state.email)}`, locale)}
+                  href={path(withNext(`/verify-email?email=${encodeURIComponent(state.email)}`, next), locale)}
                   className="font-medium text-accent-ink underline underline-offset-4"
                 >
                   {d.auth.verifyTitle}
@@ -179,7 +184,7 @@ export function SignInForm({
 
       <p className="mt-6 text-center text-[13.5px] text-ink-3">
         {d.auth.noAccount}{" "}
-        <Link href={path("/register", locale)} className="font-medium text-accent-ink underline-offset-4 hover:underline">
+        <Link href={path(withNext("/register", next), locale)} className="font-medium text-accent-ink underline-offset-4 hover:underline">
           {d.auth.signUp}
         </Link>
       </p>
@@ -193,11 +198,13 @@ export function SignUpForm({
   action,
   locale,
   d,
+  next,
   providers = [],
 }: {
   action: Action;
   locale: Locale;
   d: Dictionary;
+  next?: string;
   providers?: OAuthProvider[];
 }) {
   const [state, formAction, pending] = React.useActionState(action, null);
@@ -207,10 +214,11 @@ export function SignUpForm({
       <h1 className="text-[clamp(1.75rem,4vw,2.5rem)] leading-tight tracking-[-0.035em]">{d.auth.signUpTitle}</h1>
       <p className="mt-3 text-[15px] leading-relaxed text-ink-3">{d.auth.signUpBody}</p>
 
-      <SocialSignIn providers={providers} locale={locale} d={d} />
+      <SocialSignIn providers={providers} locale={locale} next={next} d={d} />
 
       <form action={formAction} className={providers.length ? "mt-6 flex flex-col gap-4" : "mt-8 flex flex-col gap-4"}>
         <input type="hidden" name="locale" value={locale} />
+        {next && <input type="hidden" name="next" value={next} />}
 
         <Field label={d.auth.name} htmlFor="name" required>
           <Input id="name" name="name" autoComplete="name" required />
@@ -244,7 +252,7 @@ export function SignUpForm({
 
       <p className="mt-6 text-center text-[13.5px] text-ink-3">
         {d.auth.hasAccount}{" "}
-        <Link href={path("/login", locale)} className="font-medium text-accent-ink underline-offset-4 hover:underline">
+        <Link href={path(withNext("/login", next), locale)} className="font-medium text-accent-ink underline-offset-4 hover:underline">
           {d.auth.signIn}
         </Link>
       </p>
@@ -260,12 +268,14 @@ export function VerifyForm({
   locale,
   d,
   email,
+  next,
 }: {
   action: Action;
   resend: (email: string) => Promise<AuthResult>;
   locale: Locale;
   d: Dictionary;
   email: string;
+  next?: string;
 }) {
   const [state, formAction, pending] = React.useActionState(action, null);
   const [sending, setSending] = React.useState(false);
@@ -291,6 +301,7 @@ export function VerifyForm({
       <form action={formAction} className="mt-8 flex flex-col gap-4">
         <input type="hidden" name="locale" value={locale} />
         <input type="hidden" name="email" value={email} />
+        {next && <input type="hidden" name="next" value={next} />}
 
         <Field label={d.auth.code} htmlFor="code" required>
           <Input

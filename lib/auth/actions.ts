@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { api, ApiError } from "@/lib/api/http";
 import { clearAdminToken, clearSessionToken, writeAdminToken, writeSessionToken } from "./cookies";
-import { safeNext } from "./redirects";
+import { afterSignUp, safeNext } from "./redirects";
 import type { ApiUser } from "@/lib/api/types";
 import { defaultLocale, isLocale, type Locale } from "@/lib/i18n/config";
 import { SOURCE_COOKIE } from "@/lib/attribution";
@@ -79,7 +79,9 @@ export async function signUp(_prev: AuthResult | null, formData: FormData): Prom
 
   // Registration always ends at verification: the API refuses login until the
   // address is confirmed, so sending people to /login would be a dead end.
-  redirect(`/${locale}/verify-email?email=${encodeURIComponent(email)}`);
+  const next = formData.get("next");
+  const carry = typeof next === "string" && next ? `&next=${encodeURIComponent(safeNext(next, locale))}` : "";
+  redirect(`/${locale}/verify-email?email=${encodeURIComponent(email)}${carry}`);
 }
 
 /* ----------------------------- verification ------------------------------ */
@@ -99,7 +101,7 @@ export async function verifyEmail(_prev: AuthResult | null, formData: FormData):
     return { ...describe(error), email };
   }
 
-  redirect(`/${locale}/onboarding`);
+  redirect(afterSignUp(formData.get("next"), locale));
 }
 
 export async function resendCode(email: string): Promise<AuthResult> {

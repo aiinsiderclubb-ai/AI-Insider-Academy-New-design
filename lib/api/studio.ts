@@ -502,7 +502,8 @@ export interface StudioItemOption {
 export async function studioItemOptions(locale: Locale): Promise<StudioItemOption[]> {
   const [courses, catalog] = await Promise.all([getCourses(locale, { preview: true }), getStoreCatalog(locale)]);
   return [
-    ...courses.filter((course) => course.priceEur > 0).map((course) => ({ id: course.id, title: course.title, group: "course" as const })),
+    // Paid courses, and the programme people get by application rather than by paying.
+    ...courses.filter((course) => course.priceEur > 0 || course.isIntake).map((course) => ({ id: course.id, title: course.title, group: "course" as const })),
     ...courseBundles.map((pack) => ({ id: pack.id, title: pack.title, group: "pack" as const })),
     ...catalog.bundles.map((bundle) => ({ id: bundle.id, title: bundle.title, group: "bundle" as const })),
     ...catalog.products.map((product) => ({ id: product.id, title: product.title, group: "product" as const })),

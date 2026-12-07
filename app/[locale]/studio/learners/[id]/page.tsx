@@ -2,12 +2,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { StudioPage } from "@/components/studio/studio-shell";
 import { NoAccess } from "@/components/studio/no-access";
-import { DeleteLearnerButton, GrantForm, RevokeGrantButton, TemporaryPasswordForm } from "@/components/studio/people-controls";
+import { ChangeEmailForm, DeleteLearnerButton, GrantForm, RevokeGrantButton, TemporaryPasswordForm } from "@/components/studio/people-controls";
 import { Cell, DataTable, Panel, Row, StatTile } from "@/components/studio/tiles";
 import { Badge } from "@/components/primitives/badge";
 import { pick } from "@/content/locale";
 import { canOpen, getStudioDashboard, getUserCard, studioItemOptions } from "@/lib/api/studio";
-import { deleteLearner, grantItem, revokeGrant, setTemporaryPassword } from "@/lib/api/studio-actions";
+import { changeLearnerEmail, deleteLearner, grantItem, revokeGrant, setTemporaryPassword } from "@/lib/api/studio-actions";
 import { formatDate, formatNumber, formatPrice, formatRelative, getDictionary, path, type Locale } from "@/lib/i18n";
 
 export default async function StudioLearnerPage({ params }: { params: Promise<{ locale: string; id: string }> }) {
@@ -44,6 +44,10 @@ export default async function StudioLearnerPage({ params }: { params: Promise<{ 
   async function handleDelete() {
     "use server";
     return deleteLearner(locale, userId);
+  }
+  async function handleChangeEmail(email: string) {
+    "use server";
+    return changeLearnerEmail(locale, userId, email);
   }
   async function handleTemporaryPassword(password?: string) {
     "use server";
@@ -259,6 +263,10 @@ export default async function StudioLearnerPage({ params }: { params: Promise<{ 
               </Row>
             ))}
           </DataTable>
+        </Panel>
+
+        <Panel title={pick(locale, "Почта", "Email")}>
+          <ChangeEmailForm locale={locale} d={d} email={card.user.email} onChange={handleChangeEmail} />
         </Panel>
 
         {isAdmin && (

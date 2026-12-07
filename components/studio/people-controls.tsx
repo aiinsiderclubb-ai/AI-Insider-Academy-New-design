@@ -247,6 +247,73 @@ export function DeleteLearnerButton({
 }
 
 /**
+ * Moves the learner to another address (say, one where our letters arrive).
+ * Access and progress stay; the new address gets a link to set a password.
+ */
+export function ChangeEmailForm({
+  locale,
+  d,
+  email,
+  onChange,
+}: {
+  locale: Locale;
+  d: Dictionary;
+  email: string;
+  onChange: (email: string) => Promise<ActionResult & { delivery?: string }>;
+}) {
+  const toast = useResultToast(locale, d);
+  const [value, setValue] = React.useState("");
+  const [busy, setBusy] = React.useState(false);
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    const next = value.trim().toLowerCase();
+    if (!next) return;
+    const ok = window.confirm(
+      pick(
+        locale,
+        `Перенести аккаунт ${email} на ${next}? Доступы и прогресс останутся, человек выйдет со всех устройств, а на новую почту придёт ссылка, чтобы задать пароль.`,
+        `Move ${email} to ${next}? Access and progress stay, the person is signed out everywhere, and the new address gets a link to set a password.`,
+      ),
+    );
+    if (!ok) return;
+    setBusy(true);
+    const result = await onChange(next);
+    setBusy(false);
+    toast(
+      result,
+      result.delivery === "sent"
+        ? pick(locale, `Почта сменена, письмо ушло на ${next}`, `Email changed, letter sent to ${next}`)
+        : pick(locale, "Почта сменена, но письмо не ушло — пусть нажмёт «Забыли пароль?»", "Email changed, but the letter did not go — ask them to use “Forgot password?”"),
+    );
+    if (result.ok) setValue("");
+  }
+
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-3">
+      <Field
+        label={pick(locale, "Новая почта", "New email")}
+        htmlFor="learner-email"
+        hint={pick(locale, `Сейчас: ${email}`, `Now: ${email}`)}
+      >
+        <Input
+          id="learner-email"
+          type="email"
+          value={value}
+          onChange={(event) => setValue(event.target.value)}
+          autoComplete="off"
+          spellCheck={false}
+        />
+      </Field>
+      <Button type="submit" size="sm" loading={busy} disabled={!value.trim()} className="self-start">
+        <Send className="h-3.5 w-3.5" aria-hidden />
+        {pick(locale, "Сменить и отправить ссылку", "Change and send link")}
+      </Button>
+    </form>
+  );
+}
+
+/**
  * Gives the learner a temporary password: typed by the team, or generated.
  * The API signs them out everywhere; the cabinet then asks them to set their own.
  */

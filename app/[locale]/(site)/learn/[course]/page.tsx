@@ -30,6 +30,7 @@ import { demoState, getAccess, onSelfPlan } from "@/lib/api/session";
 import { getMentorOffer } from "@/lib/api/checkout";
 import { formatDate, formatPrice, getDictionary, path, type Locale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { courseMetaDescription } from "@/lib/seo/course-meta";
 
 export const revalidate = 300;
 
@@ -43,7 +44,7 @@ export async function generateMetadata({
   if (!course) return {};
   return {
     title: course.title,
-    description: course.description || course.summary,
+    description: courseMetaDescription(course.slug, locale) ?? (course.description || course.summary),
     openGraph: { title: course.title, description: course.summary, images: [courseWallpaper(course.image, course.slug) ?? ""] },
   };
 }

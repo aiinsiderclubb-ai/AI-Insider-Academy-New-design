@@ -18,6 +18,7 @@ import { pick } from "@/content/locale";
 import { tierDiscount } from "@/content/store";
 import { getProduct } from "@/lib/api/store";
 import { getAccess } from "@/lib/api/session";
+import { metaDescription } from "@/lib/seo-description";
 import { formatPrice, getDictionary, path, type Locale } from "@/lib/i18n";
 
 export const revalidate = 180;
@@ -30,10 +31,12 @@ export async function generateMetadata({
   const { locale, product: slug } = await params;
   const found = await getProduct(slug, locale as Locale);
   if (!found) return {};
+  // Visible summary stays full; only the metadata is shortened.
+  const description = metaDescription(found.product.summary);
   return {
     title: found.product.title,
-    description: found.product.summary,
-    openGraph: { title: found.product.title, description: found.product.summary },
+    description,
+    openGraph: { title: found.product.title, description },
   };
 }
 

@@ -4,6 +4,7 @@ import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
+import { shelfCover } from "./shelf-cover";
 
 /*
  * The store's front page opens with its own table of contents: every category
@@ -158,7 +159,7 @@ export function CategoryIndex({ rows }: { rows: IndexRow[] }) {
                       zIndex: 3 - layer,
                     }}
                   >
-                    <Image src={`/covers/shelf/${slug}.jpg`} alt="" fill sizes="210px" className="object-cover" />
+                    <Image src={shelfCover(slug)} alt="" fill sizes="210px" className="object-cover" />
                   </div>
                 ))}
               </div>

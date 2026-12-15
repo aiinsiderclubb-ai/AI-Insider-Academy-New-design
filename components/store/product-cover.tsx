@@ -1,6 +1,7 @@
 import Image from "next/image";
 import type { Product } from "@/lib/api/store";
 import { cn } from "@/lib/utils";
+import { shelfCover } from "./shelf-cover";
 
 /**
  * Poster for a marketplace product. The title is set in the platform face on
@@ -25,7 +26,7 @@ export function ProductCover({
   return (
     <div className={cn("absolute inset-0 overflow-hidden bg-ground text-ink", className)} aria-hidden>
       <Image
-        src={`/covers/shelf/${product.slug}.jpg`}
+        src={shelfCover(product.slug)}
         alt=""
         fill
         sizes={variant === "hero" ? "(max-width: 1024px) 100vw, 60vw" : "(max-width: 640px) 100vw, 25vw"}

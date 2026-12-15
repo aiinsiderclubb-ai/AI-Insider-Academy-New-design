@@ -24,9 +24,9 @@ export function blogIndexCopy(locale: Locale) {
   return {
     title: by(
       locale,
-      "Блог об ИИ: нейросети, AI-агенты и автоматизация на практике",
-      "AI blog: neural networks, AI agents and automation in practice",
-      "Блог про ШІ: нейромережі, AI-агенти та автоматизація на практиці",
+      "Блог об ИИ: нейросети и автоматизация",
+      "AI blog: models, agents and automation",
+      "Блог про ШІ: нейромережі та автоматизація",
     ),
     description: by(
       locale,
@@ -52,6 +52,34 @@ export const ogImagePath = (locale: Locale, slug?: string) => `${blogPath(locale
 
 const ogImage = (url: string, alt: string) => [{ url, width: 1200, height: 630, alt, type: "image/png" }];
 
+/** Longest page title Google shows whole, minus the " · AI Insider Academy" suffix. */
+const TITLE_LIMIT = 44;
+const DESCRIPTION_LIMIT = 160;
+
+/** Cuts at the last word that fits and marks the cut with an ellipsis. */
+function clip(text: string, limit: number) {
+  if (text.length <= limit) return text;
+  const cut = text.slice(0, limit - 1);
+  const space = cut.lastIndexOf(" ");
+  return `${(space > limit * 0.5 ? cut.slice(0, space) : cut).replace(/[\s,;:—–-]+$/, "")}…`;
+}
+
+/**
+ * Search-result title of an article. The headline on the page stays whole; the
+ * <title> keeps the part before the first dash, which is the subject, and only
+ * falls back to a word-boundary cut when that part is still too long.
+ */
+export function seoTitle(title: string) {
+  if (title.length <= TITLE_LIMIT) return title;
+  const head = title.split(/\s[—–|]\s/)[0].trim();
+  return clip(head, TITLE_LIMIT);
+}
+
+/** Meta description of at most 160 characters; the point sits in the first sentence. */
+export function seoDescription(text: string) {
+  return clip(text.trim(), DESCRIPTION_LIMIT);
+}
+
 export function postMetadata(post: BlogPost, locale: Locale): Metadata {
   const indexed = post.indexable.includes(locale);
   // /ukr shows the Russian text of a Russian article (and the other way round):
@@ -61,10 +89,10 @@ export function postMetadata(post: BlogPost, locale: Locale): Metadata {
   const canonical = blogPath(canonicalLocale(post, locale), post.slug);
   const languages = Object.fromEntries(post.indexable.map((l) => [htmlLang[l], blogPath(l, post.slug)]));
   if (post.indexable.length > 1) languages["x-default"] = blogPath(post.indexable[0], post.slug);
-  const description = post.excerpt;
+  const description = seoDescription(post.excerpt);
 
   return {
-    title: post.title,
+    title: seoTitle(post.title),
     description,
     keywords: post.tags.length ? post.tags : undefined,
     alternates: { canonical, languages: post.indexable.length ? languages : undefined },

@@ -17,6 +17,7 @@ import { ClipGallery } from "@/components/store/clip-gallery";
 import { pick } from "@/content/locale";
 import { tierDiscount } from "@/content/store";
 import { getProduct } from "@/lib/api/store";
+import { clampText, META_DESCRIPTION_MAX } from "@/lib/seo-clamp";
 import { getAccess } from "@/lib/api/session";
 import { formatPrice, getDictionary, path, type Locale } from "@/lib/i18n";
 
@@ -32,7 +33,7 @@ export async function generateMetadata({
   if (!found) return {};
   return {
     title: found.product.title,
-    description: found.product.summary,
+    description: clampText(found.product.summary, META_DESCRIPTION_MAX),
     openGraph: { title: found.product.title, description: found.product.summary },
   };
 }

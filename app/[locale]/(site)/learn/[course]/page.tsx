@@ -26,6 +26,7 @@ import { courseTrailer, courseWallpaper } from "@/content/covers";
 import { pick } from "@/content/locale";
 import { getCourse, getCourses, withMentorOffer } from "@/lib/api/catalog";
 import { getCourseReviews } from "@/lib/api/public";
+import { clampText, META_DESCRIPTION_MAX } from "@/lib/seo-clamp";
 import { demoState, getAccess, onSelfPlan } from "@/lib/api/session";
 import { getMentorOffer } from "@/lib/api/checkout";
 import { formatDate, formatPrice, getDictionary, path, type Locale } from "@/lib/i18n";
@@ -43,7 +44,7 @@ export async function generateMetadata({
   if (!course) return {};
   return {
     title: course.title,
-    description: course.description || course.summary,
+    description: clampText(course.description || course.summary, META_DESCRIPTION_MAX),
     openGraph: { title: course.title, description: course.summary, images: [courseWallpaper(course.image, course.slug) ?? ""] },
   };
 }

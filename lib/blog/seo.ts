@@ -3,6 +3,7 @@ import type { BlogPost } from "@/lib/api/public";
 import { resolveSiteUrl } from "@/lib/api/origin";
 import { defaultLocale, htmlLang, type Locale } from "@/lib/i18n/config";
 import { getDictionary } from "@/lib/i18n";
+import { clampText, META_DESCRIPTION_MAX, META_TITLE_MAX } from "@/lib/seo-clamp";
 
 /**
  * Search-engine plumbing for the journal: which URL is the original of an
@@ -24,9 +25,9 @@ export function blogIndexCopy(locale: Locale) {
   return {
     title: by(
       locale,
-      "Блог об ИИ: нейросети, AI-агенты и автоматизация на практике",
-      "AI blog: neural networks, AI agents and automation in practice",
-      "Блог про ШІ: нейромережі, AI-агенти та автоматизація на практиці",
+      "Блог об ИИ: нейросети и автоматизация",
+      "AI blog: models, agents and automation",
+      "Блог про ШІ: нейромережі й автоматизація",
     ),
     description: by(
       locale,
@@ -61,10 +62,13 @@ export function postMetadata(post: BlogPost, locale: Locale): Metadata {
   const canonical = blogPath(canonicalLocale(post, locale), post.slug);
   const languages = Object.fromEntries(post.indexable.map((l) => [htmlLang[l], blogPath(l, post.slug)]));
   if (post.indexable.length > 1) languages["x-default"] = blogPath(post.indexable[0], post.slug);
-  const description = post.excerpt;
+  const description = clampText(post.excerpt, META_DESCRIPTION_MAX);
+  // The layout appends the site name; drop it when the full title would pass 65.
+  const fullTitle = `${post.title} · ${siteName(locale)}`;
+  const title = fullTitle.length <= META_TITLE_MAX ? post.title : { absolute: clampText(post.title, META_TITLE_MAX) ?? post.title };
 
   return {
-    title: post.title,
+    title,
     description,
     keywords: post.tags.length ? post.tags : undefined,
     alternates: { canonical, languages: post.indexable.length ? languages : undefined },
